@@ -19,7 +19,7 @@ export const search = async (req: Request, res: Response) => {
     // City
     if(req.query.city) {
       const city = await City.findOne({
-        name: req.query.city
+        name: `${req.query.city}`
       })
 
       if(city) {
@@ -36,7 +36,7 @@ export const search = async (req: Request, res: Response) => {
     // Company
     if(req.query.company) {
       const accountCompany = await AccountCompany.findOne({
-        companyName: req.query.company
+        companyName: `${req.query.company}`
       })
 
       find.companyId = accountCompany?.id;

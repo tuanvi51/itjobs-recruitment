@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { Metadata } from "next"
 import { SearchContainer } from "./SearchContainer"
 
@@ -11,7 +12,9 @@ export default function SearchPage() {
     <>
       {/* Kết quả tìm kiếm */}
       <div className="py-[60px]">
-        <SearchContainer />
+        <Suspense fallback={null}>
+          <SearchContainer />
+        </Suspense>
       </div>
       {/* Hết Kết quả tìm kiếm */}
     </>

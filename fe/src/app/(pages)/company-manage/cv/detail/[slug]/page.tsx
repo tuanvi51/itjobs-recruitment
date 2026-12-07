@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 }
 
 export default async function CompanyManageCVDetailPage({ params }: {
-  params: {
+  params: Promise<{
     slug: string
-  }
+  }>
 }) {
   const { slug } = await params;
 
@@ -29,7 +29,7 @@ export default async function CompanyManageCVDetailPage({ params }: {
 
   let infoCV: any = null;
   let infoJob: any = null;
-  if(data.code == "success") {
+  if (data.code == "success") {
     infoCV = data.infoCV;
     infoJob = data.infoJob;
 
@@ -52,7 +52,7 @@ export default async function CompanyManageCVDetailPage({ params }: {
                   Quay lại danh sách
                 </Link>
               </div>
-              
+
               <div className="font-[400] text-[16px] text-black mb-[10px]">
                 Họ tên:
                 <span className="font-[700] ml-[5px]">
@@ -80,7 +80,7 @@ export default async function CompanyManageCVDetailPage({ params }: {
             </div>
           )}
           {/* Hết Thông tin CV */}
-          
+
           {/* Thông tin công việc */}
           {infoJob && (
             <div className="border border-[#DEDEDE] rounded-[8px] p-[20px] mt-[20px]">
