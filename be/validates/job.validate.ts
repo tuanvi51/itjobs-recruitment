@@ -10,11 +10,11 @@ export const applyPost = (req: Request, res: Response, next: NextFunction) => {
       }),
     fullName: Joi.string()
       .required()
-      .min(5)
+      .min(3)
       .max(50)
       .messages({
         "string.empty": "Vui lòng nhập họ tên!",
-        "string.min": "Họ tên phải có ít nhất 5 ký tự!",
+        "string.min": "Họ tên phải có ít nhất 3 ký tự!",
         "string.max": "Họ tên không được vượt quá 50 ký tự!"
       }),
     email: Joi.string()
@@ -28,7 +28,7 @@ export const applyPost = (req: Request, res: Response, next: NextFunction) => {
       .required()
       .custom((value, helpers) => {
         if (!/(84|0[3|5|7|8|9])+([0-9]{8})\b/g.test(value)) {
-          return helpers.error("phone.invalid"); // Định dạng số điện thoại Việt Nam
+          return helpers.error("phone.invalid");
         }
         return value;
       })
@@ -36,20 +36,18 @@ export const applyPost = (req: Request, res: Response, next: NextFunction) => {
         "string.empty": "Vui lòng nhập số điện thoại!",
         "phone.invalid": "Số điện thoại không đúng định dạng!"
       }),
-    fileCV: Joi.string().allow('')
+    fileCV: Joi.string().allow("", null)
   });
 
-  const { error } = schema.validate(req.body);
+  const { error } = schema.validate(req.body, { allowUnknown: true });
 
-  if(error) {
-    const errorMessage = error.details[0].message;
-
+  if (error) {
     res.json({
       code: "error",
-      message: errorMessage
+      message: error.details[0].message
     });
     return;
   }
 
   next();
-}
+};

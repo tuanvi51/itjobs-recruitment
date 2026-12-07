@@ -1,49 +1,130 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
-import { positionList, workingFormList } from "@/config/variable";
 import { useEffect, useState } from "react";
 import { CVItem } from "./CVItem";
+import { cvStatusList } from "@/config/variable";
 
 export const CVList = () => {
   const [listCV, setListCV] = useState<any[]>([]);
+  const [keyword, setKeyword] = useState("");
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [status, setStatus] = useState("");
+  const [viewed, setViewed] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPage, setTotalPage] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/cv/list`, {
+    const params = new URLSearchParams();
+    params.set("page", `${page}`);
+    params.set("limitItems", "6");
+    if (searchKeyword) params.set("keyword", searchKeyword);
+    if (status) params.set("status", status);
+    if (viewed) params.set("viewed", viewed);
+
+    setLoading(true);
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/cv/list?${params.toString()}`, {
       method: "GET",
-      credentials: "include", // Gửi kèm cookie
+      credentials: "include",
     })
-      .then(res => res.json())
-      .then(data => {
-        if(data.code == "success") {
-          setListCV(data.listCV);
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.code === "success") {
+          setListCV(data.listCV || []);
+          setTotalPage(data.totalPage || 0);
         }
       })
-  }, []);
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [page, searchKeyword, status, viewed]);
 
   const handleDeleteSuccess = (id: string) => {
-    setListCV(prev => prev.filter(cv => cv.id !== id));
-  }
+    setListCV((prev) => prev.filter((cv) => cv.id !== id));
+  };
 
   return (
     <>
-      <div className="grid lg:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[20px]">
-        {listCV.map((item) => {
-          item.jobPosition = positionList.find(itemPos => itemPos.value == item.jobPosition)?.label;
-          item.jobWorkingForm = workingFormList.find(itemWork => itemWork.value == item.jobWorkingForm)?.label;
+      <div className="mb-[20px] flex flex-wrap gap-[10px] items-center">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setPage(1);
+            setSearchKeyword(keyword.trim());
+          }}
+          className="flex gap-[8px]"
+        >
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="Tìm tên, email, SĐT ứng viên..."
+            className="border border-[#DEDEDE] rounded-[6px] h-[40px] px-[14px] text-[14px]"
+          />
+          <button
+            type="submit"
+            className="bg-[#0088FF] text-white rounded-[6px] h-[40px] px-[16px] text-[14px] cursor-pointer"
+          >
+            Tìm
+          </button>
+        </form>
 
-          return (
-            <CVItem key={item.id} item={item} onDeleteSuccess={handleDeleteSuccess} />
-          )
-        })}
-      </div>
+        <select
+          value={status}
+          onChange={(e) => {
+            setPage(1);
+            setStatus(e.target.value);
+          }}
+          className="border border-[#DEDEDE] rounded-[6px] h-[40px] px-[12px] text-[14px] bg-white"
+        >
+          <option value="">Tất cả trạng thái</option>
+          {cvStatusList.map((s) => (
+            <option key={s.value} value={s.value}>{s.label}</option>
+          ))}
+        </select>
 
-      <div className="mt-[30px]">
-        <select name="" className="border border-[#DEDEDE] rounded-[8px] py-[12px] px-[18px] font-[400] text-[16px] text-[#414042]">
-          <option value="">Trang 1</option>
-          <option value="">Trang 2</option>
-          <option value="">Trang 3</option>
+        <select
+          value={viewed}
+          onChange={(e) => {
+            setPage(1);
+            setViewed(e.target.value);
+          }}
+          className="border border-[#DEDEDE] rounded-[6px] h-[40px] px-[12px] text-[14px] bg-white"
+        >
+          <option value="">Trạng thái xem</option>
+          <option value="false">Chưa xem</option>
+          <option value="true">Đã xem</option>
         </select>
       </div>
+
+      {loading ? (
+        <div className="text-center text-[#666] py-[40px]">Đang tải danh sách CV...</div>
+      ) : listCV.length === 0 ? (
+        <div className="text-center text-[#666] py-[40px] border border-dashed border-[#DEDEDE] rounded-[8px]">
+          Không có CV nào phù hợp.
+        </div>
+      ) : (
+        <div className="grid lg:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[20px]">
+          {listCV.map((item) => (
+            <CVItem key={item.id} item={item} onDeleteSuccess={handleDeleteSuccess} />
+          ))}
+        </div>
+      )}
+
+      {totalPage > 1 && (
+        <div className="mt-[30px]">
+          <select
+            value={page}
+            onChange={(e) => setPage(parseInt(e.target.value))}
+            className="border border-[#DEDEDE] rounded-[8px] py-[10px] px-[18px] font-[400] text-[15px] text-[#414042] bg-white"
+          >
+            {Array(totalPage).fill("").map((_, index) => (
+              <option key={index} value={index + 1}>
+                Trang {index + 1} / {totalPage}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </>
-  )
-}
+  );
+};

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const schema = new mongoose.Schema(
   {
     jobId: String,
+    userId: String,
     fullName: String,
     email: String,
     phone: String,
@@ -13,11 +14,16 @@ const schema = new mongoose.Schema(
     },
     status: {
       type: String,
-      default: "initial"
-    }
+      default: "initial" // initial | viewed | approved | rejected
+    },
+    deleted: {
+      type: Boolean,
+      default: false
+    },
+    deletedAt: Date
   },
   {
-    timestamps: true, // Tự động sinh ra trường createdAt và updatedAt
+    timestamps: true,
   }
 );
 

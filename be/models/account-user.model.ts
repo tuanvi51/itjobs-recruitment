@@ -6,10 +6,19 @@ const schema = new mongoose.Schema(
     email: String,
     password: String,
     avatar: String,
-    phone: String
+    phone: String,
+    status: {
+      type: String,
+      default: "active" // active | inactive
+    },
+    deleted: {
+      type: Boolean,
+      default: false
+    },
+    deletedAt: Date
   },
   {
-    timestamps: true, // Tự động sinh ra trường createdAt và updatedAt
+    timestamps: true,
   }
 );
 

@@ -1,0 +1,140 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
+import { AdminShell } from "@/app/components/admin/AdminShell";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+export default function AdminUsersPage() {
+  const [userList, setUserList] = useState<any[]>([]);
+  const [keyword, setKeyword] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const fetchList = (kw = keyword, st = statusFilter) => {
+    const params = new URLSearchParams();
+    if (kw.trim()) params.set("keyword", kw.trim());
+    if (st) params.set("status", st);
+    setLoading(true);
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/user/list?${params.toString()}`, {
+      credentials: "include",
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.code === "success") setUserList(data.userList || []);
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchList("", "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleToggleStatus = async (id: string, currentStatus: string) => {
+    const nextStatus = currentStatus === "inactive" ? "active" : "inactive";
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/user/change-status/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (data.code === "success") {
+        toast.success(data.message);
+        setUserList((prev) =>
+          prev.map((u) => (u.id === id ? { ...u, status: nextStatus } : u))
+        );
+      } else {
+        toast.error(data.message);
+      }
+    } catch {
+      toast.error("Cập nhật thất bại!");
+    }
+  };
+
+  return (
+    <AdminShell>
+      <h1 className="text-[26px] font-[700] text-[#121212] mb-[20px]">Quản lý Ứng viên</h1>
+
+      <div className="flex flex-wrap gap-[10px] mb-[20px]">
+        <input
+          type="text"
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          placeholder="Tìm họ tên hoặc email..."
+          className="border border-[#DEDEDE] rounded-[6px] h-[40px] px-[14px] text-[14px] bg-white"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            fetchList(keyword, e.target.value);
+          }}
+          className="border border-[#DEDEDE] rounded-[6px] h-[40px] px-[12px] text-[14px] bg-white"
+        >
+          <option value="">Tất cả trạng thái</option>
+          <option value="active">Hoạt động</option>
+          <option value="inactive">Đã khóa</option>
+        </select>
+        <button
+          type="button"
+          onClick={() => fetchList()}
+          className="bg-[#0088FF] text-white rounded-[6px] h-[40px] px-[16px] text-[14px] cursor-pointer"
+        >
+          Tìm kiếm
+        </button>
+      </div>
+
+      <div className="bg-white border border-[#DEDEDE] rounded-[8px] overflow-x-auto">
+        {loading ? (
+          <div className="p-[24px] text-[#666]">Đang tải...</div>
+        ) : (
+          <table className="w-full text-left border-collapse text-[14px]">
+            <thead>
+              <tr className="border-b border-[#eee] bg-[#FAFAFA]">
+                <th className="p-[14px]">Họ tên</th>
+                <th className="p-[14px]">Email</th>
+                <th className="p-[14px]">Số điện thoại</th>
+                <th className="p-[14px]">Trạng thái</th>
+                <th className="p-[14px]">Hành động</th>
+              </tr>
+            </thead>
+            <tbody>
+              {userList.map((u) => (
+                <tr key={u.id} className="border-b border-[#f0f0f0]">
+                  <td className="p-[14px] font-[600]">{u.fullName}</td>
+                  <td className="p-[14px]">{u.email}</td>
+                  <td className="p-[14px]">{u.phone || "—"}</td>
+                  <td className="p-[14px]">
+                    <span
+                      className={
+                        "text-[12px] font-[600] px-[10px] py-[4px] rounded " +
+                        (u.status === "inactive" ? "bg-[#FFE5E5] text-[#FF0000]" : "bg-[#E6F9E0] text-[#2D8A00]")
+                      }
+                    >
+                      {u.status === "inactive" ? "Đã khóa" : "Hoạt động"}
+                    </span>
+                  </td>
+                  <td className="p-[14px]">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStatus(u.id, u.status)}
+                      className={
+                        "text-[13px] font-[500] px-[12px] py-[6px] rounded text-white cursor-pointer " +
+                        (u.status === "inactive" ? "bg-[#47BE02]" : "bg-[#FF5100]")
+                      }
+                    >
+                      {u.status === "inactive" ? "Mở khóa" : "Khóa"}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </AdminShell>
+  );
+}

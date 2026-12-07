@@ -8,12 +8,21 @@ const schema = new mongoose.Schema(
     salaryMax: Number,
     position: String,
     workingForm: String,
-    technologies: Array,
+    technologies: [String],
     description: String,
-    images: Array
+    images: [String],
+    views: {
+      type: Number,
+      default: 0
+    },
+    deleted: {
+      type: Boolean,
+      default: false
+    },
+    deletedAt: Date
   },
   {
-    timestamps: true, // Tự động sinh ra trường createdAt và updatedAt
+    timestamps: true,
   }
 );
 

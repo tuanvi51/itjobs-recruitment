@@ -1,15 +1,14 @@
 import { Router } from "express";
 import * as uploadController from "../controllers/upload.controller";
-import multer from "multer";
-import { storage } from "../helpers/cloudinary.helper";
+import * as authMiddleware from "../middlewares/auth.middleware";
+import { uploadImage } from "../helpers/upload.helper";
 
 const router = Router();
 
-const upload = multer({ storage: storage });
-
 router.post(
-  '/image', 
-  upload.single("file"),
+  '/image',
+  authMiddleware.verifyTokenAny,
+  uploadImage.single("file"),
   uploadController.imagePost
 );
 

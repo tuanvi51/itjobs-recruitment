@@ -14,9 +14,18 @@ const schema = new mongoose.Schema(
     description: String,
     logo: String,
     phone: String,
+    status: {
+      type: String,
+      default: "active" // active | inactive | initial
+    },
+    deleted: {
+      type: Boolean,
+      default: false
+    },
+    deletedAt: Date
   },
   {
-    timestamps: true, // Tự động sinh ra trường createdAt và updatedAt
+    timestamps: true,
   }
 );
 

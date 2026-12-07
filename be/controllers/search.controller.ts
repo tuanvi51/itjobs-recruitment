@@ -2,49 +2,59 @@ import { Request, Response } from "express";
 import Job from "../models/job.model";
 import AccountCompany from "../models/account-company.model";
 import City from "../models/city.model";
+import { escapeRegex } from "../helpers/generate.helper";
 
 export const search = async (req: Request, res: Response) => {
-  const dataFinal = [];
-  let totalPage = 0;
-  let totalRecord = 0;
+  try {
+    const dataFinal: any[] = [];
+    const find: any = {
+      deleted: { $ne: true }
+    };
 
-  if(Object.keys(req.query).length > 0) {
-    const find: any = {};
+    // Lấy danh sách công ty đang hoạt động
+    const activeCompanies = await AccountCompany.find({
+      deleted: { $ne: true },
+      status: { $ne: "inactive" }
+    });
+    const companyMap = new Map<string, any>();
+    for (const c of activeCompanies) {
+      companyMap.set(c.id, c);
+    }
+
+    let allowedCompanyIds: string[] = activeCompanies.map((c) => c.id);
 
     // Language
-    if(req.query.language) {
-      find.technologies = req.query.language;
+    if (req.query.language) {
+      const langRegex = new RegExp(`^${escapeRegex(`${req.query.language}`.trim())}$`, "i");
+      find.technologies = langRegex;
     }
 
     // City
-    if(req.query.city) {
+    if (req.query.city) {
       const city = await City.findOne({
-        name: `${req.query.city}`
-      })
+        name: new RegExp(`^${escapeRegex(`${req.query.city}`.trim())}$`, "i")
+      });
 
-      if(city) {
-        const listAccountCompanyInCity = await AccountCompany.find({
-          city: city.id
-        })
-
-        const listIdAccountCompany = listAccountCompanyInCity.map(item => item.id);
-
-        find.companyId = { $in: listIdAccountCompany };
+      if (!city) {
+        allowedCompanyIds = [];
+      } else {
+        allowedCompanyIds = allowedCompanyIds.filter((cid) => companyMap.get(cid)?.city === city.id);
       }
     }
 
     // Company
-    if(req.query.company) {
-      const accountCompany = await AccountCompany.findOne({
-        companyName: `${req.query.company}`
-      })
-
-      find.companyId = accountCompany?.id;
+    if (req.query.company) {
+      const companyRegex = new RegExp(escapeRegex(`${req.query.company}`.trim()), "i");
+      allowedCompanyIds = allowedCompanyIds.filter((cid) =>
+        companyRegex.test(companyMap.get(cid)?.companyName || "")
+      );
     }
 
+    find.companyId = { $in: allowedCompanyIds };
+
     // Keyword
-    if(req.query.keyword) {
-      const keywordRegex = new RegExp(`${req.query.keyword}`, "i");
+    if (req.query.keyword) {
+      const keywordRegex = new RegExp(escapeRegex(`${req.query.keyword}`.trim()), "i");
       find["$or"] = [
         { title: keywordRegex },
         { technologies: keywordRegex }
@@ -52,77 +62,105 @@ export const search = async (req: Request, res: Response) => {
     }
 
     // Position
-    if(req.query.position) {
-      find.position = req.query.position;
+    if (req.query.position) {
+      find.position = `${req.query.position}`;
     }
 
     // Working Form
-    if(req.query.workingForm) {
-      find.workingForm = req.query.workingForm;
+    if (req.query.workingForm) {
+      find.workingForm = `${req.query.workingForm}`;
+    }
+
+    // Salary range
+    if (req.query.salaryMin) {
+      const sMin = parseInt(`${req.query.salaryMin}`);
+      if (!isNaN(sMin) && sMin > 0) {
+        find.salaryMax = { ...(find.salaryMax || {}), $gte: sMin };
+      }
+    }
+    if (req.query.salaryMax) {
+      const sMax = parseInt(`${req.query.salaryMax}`);
+      if (!isNaN(sMax) && sMax > 0) {
+        find.salaryMin = { ...(find.salaryMin || {}), $lte: sMax };
+      }
+    }
+
+    // Sort
+    let sortObj: any = { createdAt: "desc" };
+    if (req.query.sort === "salary-desc") {
+      sortObj = { salaryMax: "desc", createdAt: "desc" };
+    } else if (req.query.sort === "salary-asc") {
+      sortObj = { salaryMin: "asc", createdAt: "desc" };
+    } else if (req.query.sort === "views-desc") {
+      sortObj = { views: "desc", createdAt: "desc" };
     }
 
     // Phân trang
-    const limitItems = 2;
+    let limitItems = 6;
+    if (req.query.limitItems) {
+      const parsedLimit = parseInt(`${req.query.limitItems}`);
+      if (!isNaN(parsedLimit) && parsedLimit > 0 && parsedLimit <= 50) {
+        limitItems = parsedLimit;
+      }
+    }
+
     let page = 1;
-    if(req.query.page) {
+    if (req.query.page) {
       const currentPage = parseInt(`${req.query.page}`);
-      if(currentPage > 0) {
+      if (!isNaN(currentPage) && currentPage > 0) {
         page = currentPage;
       }
     }
-    totalRecord = await Job.countDocuments(find);
-    totalPage = Math.ceil(totalRecord/limitItems);
-    if(page > totalPage && totalPage != 0) {
+
+    const totalRecord = await Job.countDocuments(find);
+    const totalPage = Math.ceil(totalRecord / limitItems);
+    if (page > totalPage && totalPage !== 0) {
       page = totalPage;
     }
     const skip = (page - 1) * limitItems;
-    // Hết Phân trang
 
     const jobs = await Job
       .find(find)
-      .sort({
-        createdAt: "desc"
-      })
+      .sort(sortObj)
       .limit(limitItems)
       .skip(skip);
 
-    for (const item of jobs) {
-      const itemFinal = {
-        id: item.id,
-        companyLogo: "",
-        title: item.title,
-        companyName: "",
-        salaryMin: item.salaryMin,
-        salaryMax: item.salaryMax,
-        position: item.position,
-        workingForm: item.workingForm,
-        companyCity: "",
-        technologies: item.technologies,
-      };
-
-      const companyInfo = await AccountCompany.findOne({
-        _id: item.companyId
-      })
-
-      if(companyInfo) {
-        itemFinal.companyLogo = `${companyInfo.logo}`;
-        itemFinal.companyName = `${companyInfo.companyName}`;
-        
-        const city = await City.findOne({
-          _id: companyInfo.city
-        })
-        itemFinal.companyCity = `${city?.name}`;
-      }
-
-      dataFinal.push(itemFinal);
+    const cities = await City.find({});
+    const cityMap = new Map<string, string>();
+    for (const c of cities) {
+      cityMap.set(c.id, c.name || "");
     }
-  }
 
-  res.json({
-    code: "success",
-    message: "Thành công!",
-    jobs: dataFinal,
-    totalPage: totalPage,
-    totalRecord: totalRecord
-  })
-}
+    for (const item of jobs) {
+      const companyInfo = companyMap.get(item.companyId || "");
+      dataFinal.push({
+        id: item.id,
+        companyLogo: companyInfo?.logo || "",
+        title: item.title || "",
+        companyName: companyInfo?.companyName || "",
+        salaryMin: item.salaryMin || 0,
+        salaryMax: item.salaryMax || 0,
+        position: item.position || "",
+        workingForm: item.workingForm || "",
+        companyCity: companyInfo?.city ? (cityMap.get(companyInfo.city) || "") : "",
+        technologies: item.technologies || [],
+        views: item.views || 0
+      });
+    }
+
+    res.json({
+      code: "success",
+      message: "Thành công!",
+      jobs: dataFinal,
+      totalPage: totalPage,
+      totalRecord: totalRecord,
+      currentPage: page
+    });
+  } catch (error) {
+    console.log(error);
+    res.json({
+      code: "error",
+      message: "Lỗi khi tìm kiếm việc làm!"
+    });
+  }
+};

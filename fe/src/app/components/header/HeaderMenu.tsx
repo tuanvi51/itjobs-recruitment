@@ -1,127 +1,122 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
 import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
-import { FaAngleDown, FaAngleRight } from "react-icons/fa6"
+import { useEffect, useState } from "react";
+import { FaAngleDown, FaAngleRight, FaXmark } from "react-icons/fa6";
 
-export const HeaderMenu = (
-  props: {
-    showMenu: boolean
-  }
-) => {
-  const { showMenu } = props;
+export const HeaderMenu = (props: {
+  showMenu: boolean;
+  onClose: () => void;
+}) => {
+  const { showMenu, onClose } = props;
   const { isLogin } = useAuth();
+  const [cityList, setCityList] = useState<any[]>([]);
+  const [companyList, setCompanyList] = useState<any[]>([]);
+
+  useEffect(() => {
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/city/list`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.code === "success") setCityList(data.cityList || []);
+      })
+      .catch(() => {});
+
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/list?limitItems=5`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.code === "success") setCompanyList(data.companyList || []);
+      })
+      .catch(() => {});
+  }, []);
 
   const menuList = [
     {
       name: "Việc Làm IT",
-      link: "#",
+      link: "/search",
       children: [
         {
           name: "Việc làm IT theo kỹ năng",
-          link: "#",
+          link: "/search",
           children: [
-            {
-              name: "HTML5",
-              link: "/search?language=HTML5",
-              children: null
-            },
-            {
-              name: "CSS3",
-              link: "/search?language=CSS3",
-              children: null
-            },
-            {
-              name: "Javascript",
-              link: "/search?language=Javascript",
-              children: null
-            },
-            {
-              name: "ReactJS",
-              link: "/search?language=ReactJS",
-              children: null
-            },
-            {
-              name: "NodeJS",
-              link: "/search?language=NodeJS",
-              children: null
-            }
-          ]
+            { name: "Javascript", link: "/search?language=Javascript", children: null },
+            { name: "TypeScript", link: "/search?language=TypeScript", children: null },
+            { name: "ReactJS", link: "/search?language=ReactJS", children: null },
+            { name: "NodeJS", link: "/search?language=NodeJS", children: null },
+            { name: "Java", link: "/search?language=Java", children: null },
+            { name: "Python", link: "/search?language=Python", children: null },
+          ],
         },
-        // {
-        //   name: "Việc làm IT theo công ty",
-        //   link: "#",
-        //   children: null
-        // },
         {
           name: "Việc làm IT theo thành phố",
-          link: "#",
-          children: [
-            {
-              name: "Hà Nội",
-              link: "/search?city=Hà Nội",
-              children: null
-            },
-            {
-              name: "Đà Nẵng",
-              link: "/search?city=Đà Nẵng",
-              children: null
-            },
-            {
-              name: "Hồ Chí Minh",
-              link: "/search?city=Hồ Chí Minh",
-              children: null
-            },
-          ]
-        }
-      ]
+          link: "/search",
+          children:
+            cityList.length > 0
+              ? cityList.slice(0, 6).map((c) => ({
+                  name: c.name,
+                  link: `/search?city=${encodeURIComponent(c.name)}`,
+                  children: null,
+                }))
+              : [
+                  { name: "Hà Nội", link: "/search?city=Hà%20Nội", children: null },
+                  { name: "Đà Nẵng", link: "/search?city=Đà%20Nẵng", children: null },
+                  { name: "Hồ Chí Minh", link: "/search?city=Hồ%20Chí%20Minh", children: null },
+                ],
+        },
+      ],
     },
     {
       name: "Top Công Ty IT",
       link: "/company/list",
-      children: [
-        {
-          name: "FPT Software",
-          link: "/search?company=FPT Software",
-          children: null
-        },
-        {
-          name: "Techcombank",
-          link: "/search?company=Techcombank",
-          children: null
-        },
-        {
-          name: "MB Bank",
-          link: "/search?company=MB Bank",
-          children: null
-        },
-        {
-          name: "ABC.LTD",
-          link: "/search?company=ABC.LTD",
-          children: null
-        }
-      ]
+      children:
+        companyList.length > 0
+          ? companyList.map((c) => ({
+              name: c.companyName,
+              link: `/company/detail/${c.id}`,
+              children: null,
+            }))
+          : null,
     },
     {
       name: "Nhà Tuyển Dụng",
-      link: "#",
+      link: "/company/login",
       isLogin: false,
       children: [
-        {
-          name: "Đăng Nhập",
-          link: "/company/login",
-          children: null
-        },
-        {
-          name: "Đăng Ký",
-          link: "/company/register",
-          children: null
-        }
-      ]
-    }
+        { name: "Đăng Nhập", link: "/company/login", children: null },
+        { name: "Đăng Ký", link: "/company/register", children: null },
+      ],
+    },
   ];
 
   return (
     <>
-      <nav className={"lg:block " + (showMenu ? "fixed top-0 left-0 w-[280px] h-[100vh] z-[999] bg-[#000056]" : "hidden")}>
+      {showMenu && (
+        <div
+          className="fixed inset-0 bg-black/50 z-[998] lg:hidden"
+          onClick={onClose}
+        />
+      )}
+      <nav
+        className={
+          "lg:block " +
+          (showMenu
+            ? "fixed top-0 left-0 w-[280px] h-[100vh] z-[999] bg-[#000056] overflow-y-auto p-[16px]"
+            : "hidden")
+        }
+      >
+        {showMenu && (
+          <div className="flex items-center justify-between pb-[12px] mb-[12px] border-b border-white/20 lg:hidden">
+            <span className="text-white font-[800] text-[20px]">28.ITJobs</span>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-white text-[22px]"
+              aria-label="Đóng menu"
+            >
+              <FaXmark />
+            </button>
+          </div>
+        )}
         <ul className="flex gap-x-[30px] flex-wrap">
           {menuList.map((menu, index) => (
             <li
@@ -133,6 +128,7 @@ export const HeaderMenu = (
             >
               <Link
                 href={menu.link}
+                onClick={onClose}
                 className="text-white font-[600] text-[16px]"
               >
                 {menu.name}
@@ -141,39 +137,41 @@ export const HeaderMenu = (
                 <FaAngleDown className="text-white text-[16px]" />
               )}
               {menu.children && (
-                <ul className="lg:absolute relative lg:top-[100%] top-0 left-[0px] lg:w-[280px] w-full bg-[#000065] hidden group-hover/sub-1:block z-[999]">
+                <ul className="lg:absolute relative lg:top-[100%] top-0 left-[0px] lg:w-[260px] w-full bg-[#000065] hidden group-hover/sub-1:block z-[999] rounded-[4px] shadow-lg">
                   {menu.children.map((menuSub1, indexSub1) => (
-                    <li 
+                    <li
                       key={indexSub1}
                       className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096] relative group/sub-2 flex-wrap"
                     >
-                    <Link 
-                      href={menuSub1.link} 
-                      className="text-white font-[600] text-[16px]"
-                    >
-                      {menuSub1.name}
-                    </Link>
-                    {menuSub1.children && (
-                      <FaAngleRight className="text-white text-[16px]" />
-                    )}
-                    {menuSub1.children && (
-                      <ul className="lg:absolute relative top-[0px] lg:left-[100%] left-0 lg:w-[280px] w-full bg-[#000065] hidden group-hover/sub-2:block z-[999]">
-                        {menuSub1.children.map((menuSub2, indexSub2) => (
-                          <li 
-                            key={indexSub2}
-                            className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096]"
-                          >
-                            <Link 
-                              href={menuSub2.link}
-                              className="text-white font-[600] text-[16px]"
+                      <Link
+                        href={menuSub1.link}
+                        onClick={onClose}
+                        className="text-white font-[600] text-[15px] flex-1"
+                      >
+                        {menuSub1.name}
+                      </Link>
+                      {menuSub1.children && (
+                        <FaAngleRight className="text-white text-[14px]" />
+                      )}
+                      {menuSub1.children && (
+                        <ul className="lg:absolute relative top-[0px] lg:left-[100%] left-0 lg:w-[220px] w-full bg-[#000065] hidden group-hover/sub-2:block z-[999] rounded-[4px] shadow-lg">
+                          {menuSub1.children.map((menuSub2, indexSub2) => (
+                            <li
+                              key={indexSub2}
+                              className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096]"
                             >
-                              {menuSub2.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
+                              <Link
+                                href={menuSub2.link}
+                                onClick={onClose}
+                                className="text-white font-[500] text-[14px] w-full"
+                              >
+                                {menuSub2.name}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
                   ))}
                 </ul>
               )}
@@ -182,5 +180,5 @@ export const HeaderMenu = (
         </ul>
       </nav>
     </>
-  )
-}
+  );
+};
