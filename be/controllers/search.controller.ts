@@ -81,7 +81,11 @@ export const search = async (req: Request, res: Response) => {
     if (req.query.salaryMax) {
       const sMax = parseInt(`${req.query.salaryMax}`);
       if (!isNaN(sMax) && sMax > 0) {
-        find.salaryMin = { ...(find.salaryMin || {}), $lte: sMax };
+        const salaryMaxOr = [
+          { salaryMin: { $gt: 0, $lte: sMax } },
+          { salaryMin: 0, salaryMax: { $gt: 0, $lte: sMax } }
+        ];
+        find.$and = [...(find.$and || []), { $or: salaryMaxOr }];
       }
     }
 

@@ -3,14 +3,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { useAuth } from "@/hooks/useAuth";
+import { validatePasswordStrength } from "@/helpers/sanitize";
 
 export const ForgotPasswordFlow = (props: {
   role: "user" | "company";
 }) => {
   const { role } = props;
   const router = useRouter();
-  const { refreshAuth } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
@@ -64,7 +63,6 @@ export const ForgotPasswordFlow = (props: {
       const data = await res.json();
       if (data.code === "success") {
         toast.success(data.message);
-        await refreshAuth();
         setStep(3);
       } else {
         toast.error(data.message);
@@ -78,6 +76,11 @@ export const ForgotPasswordFlow = (props: {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    const passwordErr = validatePasswordStrength(password);
+    if (passwordErr) {
+      toast.error(passwordErr);
+      return;
+    }
     if (password !== confirmPassword) {
       toast.error("Mật khẩu xác nhận không khớp!");
       return;
@@ -93,7 +96,7 @@ export const ForgotPasswordFlow = (props: {
       const data = await res.json();
       if (data.code === "success") {
         toast.success(data.message);
-        router.push(role === "user" ? "/user-manage/profile" : "/company-manage/dashboard");
+        router.push(`/${prefix}/login`);
       } else {
         toast.error(data.message);
       }

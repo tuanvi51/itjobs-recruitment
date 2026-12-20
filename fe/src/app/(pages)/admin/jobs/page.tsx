@@ -10,19 +10,27 @@ export default function AdminJobsPage() {
   const [jobList, setJobList] = useState<any[]>([]);
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
   const fetchList = (kw = keyword) => {
     const params = new URLSearchParams();
     if (kw.trim()) params.set("keyword", kw.trim());
     setLoading(true);
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/job/list?${params.toString()}`, {
       credentials: "include",
     })
       .then((r) => r.json())
       .then((data) => {
-        if (data.code === "success") setJobList(data.jobList || []);
+        if (data.code === "success") {
+          setJobList(data.jobList || []);
+        } else {
+          setFetchError(data.message || "Không thể tải danh sách việc làm.");
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        setFetchError("Lỗi kết nối máy chủ!");
+      })
       .finally(() => setLoading(false));
   };
 
@@ -35,7 +43,13 @@ export default function AdminJobsPage() {
     <AdminShell>
       <h1 className="text-[26px] font-[700] text-[#121212] mb-[20px]">Quản lý Việc làm</h1>
 
-      <div className="flex flex-wrap gap-[10px] mb-[20px]">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          fetchList();
+        }}
+        className="flex flex-wrap gap-[10px] mb-[20px]"
+      >
         <input
           type="text"
           value={keyword}
@@ -44,17 +58,20 @@ export default function AdminJobsPage() {
           className="border border-[#DEDEDE] rounded-[6px] h-[40px] px-[14px] text-[14px] bg-white"
         />
         <button
-          type="button"
-          onClick={() => fetchList()}
+          type="submit"
           className="bg-[#0088FF] text-white rounded-[6px] h-[40px] px-[16px] text-[14px] cursor-pointer"
         >
           Tìm kiếm
         </button>
-      </div>
+      </form>
 
       <div className="bg-white border border-[#DEDEDE] rounded-[8px] overflow-x-auto">
         {loading ? (
           <div className="p-[24px] text-[#666]">Đang tải...</div>
+        ) : fetchError ? (
+          <div className="p-[24px] text-[#FF0000]">{fetchError}</div>
+        ) : jobList.length === 0 ? (
+          <div className="p-[24px] text-[#666]">Không có tin tuyển dụng nào.</div>
         ) : (
           <table className="w-full text-left border-collapse text-[14px]">
             <thead>

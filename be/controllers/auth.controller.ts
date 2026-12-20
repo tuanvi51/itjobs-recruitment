@@ -3,12 +3,7 @@ import jwt from "jsonwebtoken";
 import AccountUser from "../models/account-user.model";
 import AccountCompany from "../models/account-company.model";
 import AccountAdmin from "../models/account-admin.model";
-
-const cookieOptions = {
-  httpOnly: true,
-  secure: process.env.NODE_ENV == "production",
-  sameSite: "lax" as const
-};
+import { getCookieOptions, getJwtSecret } from "../helpers/generate.helper";
 
 export const check = async (req: Request, res: Response) => {
   try {
@@ -22,8 +17,17 @@ export const check = async (req: Request, res: Response) => {
       return;
     }
 
-    const decoded = jwt.verify(token, `${process.env.JWT_SECRET}`) as jwt.JwtPayload;
-    const { id, email, accountType } = decoded;
+    const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
+
+    if (purpose === "password_reset") {
+      res.clearCookie("token", getCookieOptions());
+      res.json({
+        code: "error",
+        message: "Token không hợp lệ!"
+      });
+      return;
+    }
 
     // Kiểm tra Admin
     if (accountType === "admin") {
@@ -113,13 +117,13 @@ export const check = async (req: Request, res: Response) => {
       }
     }
 
-    res.clearCookie("token", cookieOptions);
+    res.clearCookie("token", getCookieOptions());
     res.json({
       code: "error",
       message: "Token không hợp lệ!"
     });
   } catch (error) {
-    res.clearCookie("token", cookieOptions);
+    res.clearCookie("token", getCookieOptions());
     res.json({
       code: "error",
       message: "Token không hợp lệ!"
@@ -128,7 +132,9 @@ export const check = async (req: Request, res: Response) => {
 };
 
 export const logout = async (req: Request, res: Response) => {
+  const cookieOptions = getCookieOptions();
   res.clearCookie("token", cookieOptions);
+  res.clearCookie("resetToken", cookieOptions);
   res.json({
     code: "success",
     message: "Đã đăng xuất!"

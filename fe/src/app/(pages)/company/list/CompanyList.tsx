@@ -12,6 +12,7 @@ export const CompanyList = () => {
   const [page, setPage] = useState(1);
   const [totalPage, setTotalPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/city/list`)
@@ -23,6 +24,7 @@ export const CompanyList = () => {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     const params = new URLSearchParams();
     params.set("limitItems", "9");
     params.set("page", `${page}`);
@@ -30,16 +32,28 @@ export const CompanyList = () => {
     if (city) params.set("city", city);
 
     setLoading(true);
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/list?${params.toString()}`)
       .then((res) => res.json())
       .then((data) => {
+        if (cancelled) return;
         if (data.code === "success") {
           setCompanyList(data.companyList || []);
           setTotalPage(data.totalPage || 0);
+        } else {
+          setFetchError(data.message || "Không thể tải danh sách công ty.");
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!cancelled) setFetchError("Lỗi kết nối máy chủ, vui lòng thử lại!");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [page, searchKeyword, city]);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -83,6 +97,10 @@ export const CompanyList = () => {
 
       {loading ? (
         <div className="text-center text-[#666] py-[40px]">Đang tải danh sách công ty...</div>
+      ) : fetchError ? (
+        <div className="text-center text-[#FF0000] py-[40px] border border-dashed border-[#FFCCCC] rounded-[8px]">
+          {fetchError}
+        </div>
       ) : companyList.length === 0 ? (
         <div className="text-center text-[#666] py-[40px] border border-dashed border-[#DEDEDE] rounded-[8px]">
           Không tìm thấy công ty nào.

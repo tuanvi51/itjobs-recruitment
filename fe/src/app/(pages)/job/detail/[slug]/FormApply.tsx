@@ -1,11 +1,12 @@
 "use client";
 import { useAuth } from "@/hooks/useAuth";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const FormApply = (props: { jobId: string }) => {
   const { jobId } = props;
-  const { infoUser } = useAuth();
+  const { infoUser, accountType } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -30,7 +31,7 @@ export const FormApply = (props: { jobId: string }) => {
       toast.error("Email không đúng định dạng!");
       return;
     }
-    if (!/(84|0[3|5|7|8|9])+([0-9]{8})\b/.test(phone.trim())) {
+    if (!/^(0[35789]|(\+?84)[35789])[0-9]{8}$/.test(phone.trim())) {
       toast.error("Số điện thoại không đúng định dạng!");
       return;
     }
@@ -67,7 +68,7 @@ export const FormApply = (props: { jobId: string }) => {
       } else if (data.code === "success") {
         toast.success(data.message);
         setFileCV(null);
-        (e.target as HTMLFormElement).reset();
+        if (fileInputRef.current) fileInputRef.current.value = "";
       }
     } catch {
       toast.error("Gửi CV thất bại!");
@@ -75,6 +76,14 @@ export const FormApply = (props: { jobId: string }) => {
       setLoading(false);
     }
   };
+
+  if (accountType === "company" || accountType === "admin") {
+    return (
+      <div className="text-[14px] text-[#666] bg-[#F5F7FA] rounded-[6px] p-[16px]">
+        Tính năng nộp CV ứng tuyển chỉ áp dụng cho tài khoản Ứng viên hoặc khách vãng lai.
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit}>
@@ -119,6 +128,7 @@ export const FormApply = (props: { jobId: string }) => {
           File CV dạng PDF * (tối đa 5MB)
         </label>
         <input
+          ref={fileInputRef}
           type="file"
           id="fileCV"
           accept="application/pdf"

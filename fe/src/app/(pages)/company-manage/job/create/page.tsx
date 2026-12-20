@@ -4,7 +4,7 @@ import { FormCreate } from "./FormCreate"
 
 export const metadata: Metadata = {
   title: "Thêm mới công việc",
-  description: "Mô tả trang thêm mới công việc...",
+  description: "Đăng tin tuyển dụng IT mới cho công ty của bạn trên ITJobs.",
 }
 
 export default function CompanyManageJobCreatePage() {

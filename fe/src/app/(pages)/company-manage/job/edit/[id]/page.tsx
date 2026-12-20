@@ -4,7 +4,7 @@ import { FormEdit } from "./FormEdit"
 
 export const metadata: Metadata = {
   title: "Chỉnh sửa công việc",
-  description: "Mô tả trang chỉnh sửa công việc...",
+  description: "Chỉnh sửa thông tin tin tuyển dụng của công ty trên ITJobs.",
 }
 
 export default async function CompanyManageJobEditPage({ params }: {

@@ -1,9 +1,9 @@
 import { Metadata } from "next"
-import { FormRegiter } from "./FormRegister"
+import { FormRegister } from "./FormRegister"
 
 export const metadata: Metadata = {
-  title: "Đăng ký (Ứng viên)",
-  description: "Mô tả trang đăng ký (Ứng viên)...",
+  title: "Đăng ký (Ứng viên) | ITJobs",
+  description: "Tạo tài khoản ứng viên trên ITJobs để lưu việc làm và ứng tuyển nhanh chóng.",
 }
 
 export default function UserRegisterPage() {
@@ -15,7 +15,7 @@ export default function UserRegisterPage() {
             <h1 className="font-[700] text-[20px] text-black text-center mb-[20px]">
               Đăng ký (Ứng viên)
             </h1>
-            <FormRegiter />
+            <FormRegister />
           </div>
         </div>
       </div>

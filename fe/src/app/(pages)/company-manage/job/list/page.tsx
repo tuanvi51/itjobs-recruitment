@@ -4,7 +4,7 @@ import { JobList } from "./JobList"
 
 export const metadata: Metadata = {
   title: "Quản lý công việc",
-  description: "Mô tả trang quản lý công việc...",
+  description: "Quản lý danh sách tin tuyển dụng đang hoạt động của công ty.",
 }
 
 export default function CompanyManageJobListPage() {

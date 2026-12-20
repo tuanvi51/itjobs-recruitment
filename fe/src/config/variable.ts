@@ -35,6 +35,10 @@ export const workingFormList = [
     value: "remote"
   },
   {
+    label: "Kết hợp (Hybrid)",
+    value: "hybrid"
+  },
+  {
     label: "Linh hoạt",
     value: "flexible"
   }
@@ -45,6 +49,11 @@ export const cvStatusList = [
     label: "Chưa duyệt",
     value: "initial",
     color: "#121212"
+  },
+  {
+    label: "Đã xem",
+    value: "viewed",
+    color: "#0088FF"
   },
   {
     label: "Đã duyệt",

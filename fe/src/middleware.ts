@@ -5,7 +5,9 @@ const decodeJwtPayload = (token: string): { accountType?: string; exp?: number }
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
-    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const rawBase64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = rawBase64.length % 4;
+    const base64 = pad ? rawBase64 + '='.repeat(4 - pad) : rawBase64;
     const jsonPayload = decodeURIComponent(
       atob(base64)
         .split('')
@@ -18,6 +20,19 @@ const decodeJwtPayload = (token: string): { accountType?: string; exp?: number }
   }
 };
 
+const getLoginPath = (pathname: string): string => {
+  if (pathname.startsWith('/admin')) return '/admin/login';
+  if (pathname.startsWith('/company-manage')) return '/company/login';
+  if (pathname.startsWith('/user-manage')) return '/user/login';
+  return '/';
+};
+
+const redirectAndClear = (request: NextRequest, targetPath: string) => {
+  const res = NextResponse.redirect(new URL(targetPath, request.url));
+  res.cookies.delete('token');
+  return res;
+};
+
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -25,34 +40,26 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  const loginPath = getLoginPath(pathname);
   const token = request.cookies.get('token')?.value;
   if (!token) {
-    if (pathname.startsWith('/admin')) {
-      return NextResponse.redirect(new URL('/admin/login', request.url));
-    }
-    if (pathname.startsWith('/company-manage')) {
-      return NextResponse.redirect(new URL('/company/login', request.url));
-    }
-    if (pathname.startsWith('/user-manage')) {
-      return NextResponse.redirect(new URL('/user/login', request.url));
-    }
-    return NextResponse.redirect(new URL('/', request.url));
+    return NextResponse.redirect(new URL(loginPath, request.url));
   }
 
   const payload = decodeJwtPayload(token);
-  if (payload?.exp && payload.exp * 1000 < Date.now()) {
-    return NextResponse.redirect(new URL('/', request.url));
+  if (!payload || !payload.accountType || !payload.exp || payload.exp * 1000 < Date.now()) {
+    return redirectAndClear(request, loginPath);
   }
 
-  if (pathname.startsWith('/admin') && payload?.accountType !== 'admin') {
+  if (pathname.startsWith('/admin') && payload.accountType !== 'admin') {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 
-  if (pathname.startsWith('/user-manage') && payload?.accountType && payload.accountType !== 'user') {
+  if (pathname.startsWith('/user-manage') && payload.accountType !== 'user') {
     return NextResponse.redirect(new URL('/', request.url));
   }
 
-  if (pathname.startsWith('/company-manage') && payload?.accountType && payload.accountType !== 'company') {
+  if (pathname.startsWith('/company-manage') && payload.accountType !== 'company') {
     return NextResponse.redirect(new URL('/', request.url));
   }
 

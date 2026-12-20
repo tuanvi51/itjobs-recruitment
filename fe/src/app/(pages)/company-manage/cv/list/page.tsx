@@ -1,10 +1,11 @@
-import { Metadata } from "next"
-import { CVList } from "./CVList"
+import { Metadata } from "next";
+import { Suspense } from "react";
+import { CVList } from "./CVList";
 
 export const metadata: Metadata = {
   title: "Quản lý CV",
-  description: "Mô tả trang quản lý CV...",
-}
+  description: "Quản lý và xét duyệt danh sách CV ứng viên đã nộp vào công ty.",
+};
 
 export default function CompanyManageCVListPage() {
   return (
@@ -15,10 +16,12 @@ export default function CompanyManageCVListPage() {
             Quản lý CV
           </h2>
 
-          <CVList />
+          <Suspense fallback={<div className="text-center text-[#666] py-[40px]">Đang tải danh sách CV...</div>}>
+            <CVList />
+          </Suspense>
 
         </div>
       </div>
     </>
-  )
+  );
 }

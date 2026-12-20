@@ -3,12 +3,12 @@ import { positionList, workingFormList } from "@/config/variable";
 import { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { CVDetailActions } from "./CVDetailActions";
 
 export const metadata: Metadata = {
-  title: "Chi tiết CV",
-  description: "Mô tả trang chi tiết CV...",
+  title: "Chi tiết CV | ITJobs",
+  description: "Xem thông tin và hồ sơ CV ứng viên đã nộp.",
 };
 
 export default async function CompanyManageCVDetailPage({
@@ -20,15 +20,26 @@ export default async function CompanyManageCVDetailPage({
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
 
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/cv/detail/${slug}`, {
-    headers: {
-      Cookie: `token=${token}`,
-    },
-    cache: "no-store",
-  });
-  const data = await res.json();
+  if (!token) {
+    redirect("/company/login");
+  }
 
-  if (data.code !== "success" || !data.infoCV) {
+  let data: any = null;
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/cv/detail/${slug}`, {
+      headers: {
+        Cookie: `token=${token}`,
+      },
+      cache: "no-store",
+    });
+    if (res.ok) {
+      data = await res.json();
+    }
+  } catch {
+    data = null;
+  }
+
+  if (!data || data.code !== "success" || !data.infoCV) {
     notFound();
   }
 

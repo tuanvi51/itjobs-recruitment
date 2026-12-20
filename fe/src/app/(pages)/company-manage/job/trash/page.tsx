@@ -9,16 +9,24 @@ import { toast } from "sonner";
 export default function CompanyJobTrashPage() {
   const [jobs, setJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/job/trash`, {
       credentials: "include",
     })
       .then((res) => res.json())
       .then((data) => {
-        if (data.code === "success") setJobs(data.jobs || []);
+        if (data.code === "success") {
+          setJobs(data.jobs || []);
+        } else {
+          setFetchError(data.message || "Không thể tải thùng rác.");
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        setFetchError("Lỗi kết nối máy chủ!");
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -57,6 +65,10 @@ export default function CompanyJobTrashPage() {
 
         {loading ? (
           <div className="text-center text-[#666] py-[40px]">Đang tải thùng rác...</div>
+        ) : fetchError ? (
+          <div className="text-center text-[#FF0000] py-[40px] border border-dashed border-[#FFCCCC] rounded-[8px]">
+            {fetchError}
+          </div>
         ) : jobs.length === 0 ? (
           <div className="text-center text-[#666] py-[40px] border border-dashed border-[#DEDEDE] rounded-[8px]">
             Thùng rác trống.

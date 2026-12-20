@@ -8,6 +8,10 @@ const schema = new mongoose.Schema(
       type: String,
       default: "user" // user | company
     },
+    attempts: {
+      type: Number,
+      default: 0
+    },
     expireAt: {
       type: Date,
       expires: 0

@@ -4,7 +4,7 @@
 import { ButtonDelete } from "@/app/components/button/ButtonDelete";
 import { positionList, workingFormList } from "@/config/variable";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FaBriefcase, FaEye, FaFileLines, FaLocationDot, FaUserTie } from "react-icons/fa6";
 
 export const JobList = () => {
@@ -16,8 +16,11 @@ export const JobList = () => {
   const [page, setPage] = useState(1);
   const [totalPage, setTotalPage] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     const params = new URLSearchParams();
     params.set("page", `${page}`);
     params.set("limitItems", "6");
@@ -26,24 +29,43 @@ export const JobList = () => {
     if (workingForm) params.set("workingForm", workingForm);
 
     setLoading(true);
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/job/list?${params.toString()}`, {
       method: "GET",
       credentials: "include",
     })
       .then((res) => res.json())
       .then((data) => {
+        if (cancelled) return;
         if (data.code === "success") {
           setJobList(data.jobs || []);
           setTotalPage(data.totalPage || 0);
+          if (data.currentPage && data.currentPage !== page) {
+            setPage(data.currentPage);
+          }
+        } else {
+          setFetchError(data.message || "Không thể tải danh sách công việc.");
         }
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [page, searchKeyword, position, workingForm]);
+      .catch(() => {
+        if (!cancelled) setFetchError("Lỗi kết nối máy chủ!");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  const handleDeleteSuccess = (id: string) => {
-    setJobList((prev) => prev.filter((job) => job.id !== id));
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [page, searchKeyword, position, workingForm, refreshTick]);
+
+  const handleDeleteSuccess = useCallback(() => {
+    if (jobList.length <= 1 && page > 1) {
+      setPage((prev) => prev - 1);
+    } else {
+      setRefreshTick((prev) => prev + 1);
+    }
+  }, [jobList.length, page]);
 
   return (
     <>
@@ -111,6 +133,10 @@ export const JobList = () => {
 
       {loading ? (
         <div className="text-center text-[#666] py-[40px]">Đang tải danh sách công việc...</div>
+      ) : fetchError ? (
+        <div className="text-center text-[#FF0000] py-[40px] border border-dashed border-[#FFCCCC] rounded-[8px]">
+          {fetchError}
+        </div>
       ) : jobList.length === 0 ? (
         <div className="text-center text-[#666] py-[40px] border border-dashed border-[#DEDEDE] rounded-[8px]">
           Chưa có tin tuyển dụng nào.
@@ -168,7 +194,12 @@ export const JobList = () => {
                 )}
                 <div className="mt-[8px] flex justify-center items-center gap-[16px] text-[13px] text-[#666]">
                   <span className="inline-flex items-center gap-[4px]"><FaEye /> {item.views || 0}</span>
-                  <span className="inline-flex items-center gap-[4px]"><FaFileLines /> {item.cvCount || 0} CV</span>
+                  <Link
+                    href={`/company-manage/cv/list?jobId=${item.id}`}
+                    className="inline-flex items-center gap-[4px] text-[#0088FF] hover:underline"
+                  >
+                    <FaFileLines /> {item.cvCount || 0} CV
+                  </Link>
                 </div>
                 <div className="mt-[12px] mb-[16px] mx-[16px] flex flex-wrap justify-center gap-[8px]">
                   {(item.technologies || []).map((itemTech: string, indexTech: number) => (

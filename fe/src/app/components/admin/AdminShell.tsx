@@ -19,13 +19,18 @@ export const AdminShell = ({ children }: { children: React.ReactNode }) => {
 
   const handleLogout = async () => {
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/logout`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/logout`, {
         method: "POST",
         credentials: "include",
       });
-      await refreshAuth();
-      toast.success("Đã đăng xuất quản trị!");
-      router.push("/admin/login");
+      const data = await res.json();
+      if (data.code === "success") {
+        await refreshAuth();
+        toast.success("Đã đăng xuất quản trị!");
+        router.push("/admin/login");
+      } else {
+        toast.error(data.message || "Đăng xuất thất bại!");
+      }
     } catch {
       toast.error("Đăng xuất thất bại!");
     }
@@ -36,7 +41,7 @@ export const AdminShell = ({ children }: { children: React.ReactNode }) => {
       <aside className="w-[240px] bg-[#000071] text-white flex flex-col shrink-0">
         <div className="p-[20px] border-b border-white/15">
           <Link href="/admin/dashboard" className="text-[22px] font-[800] block">
-            28.ITJobs Admin
+            ITJobs Admin
           </Link>
           <div className="text-[12px] text-white/70 mt-[4px]">
             {infoAdmin?.fullName || "Quản trị viên"}

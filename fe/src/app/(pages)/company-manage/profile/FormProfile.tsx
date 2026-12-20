@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @next/next/no-img-element */
 "use client";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { EditorMCE } from "@/app/components/editor/EditorMCE";
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
 export const FormProfile = () => {
-  const { infoCompany, refreshAuth } = useAuth();
+  const { infoCompany, isLoading, refreshAuth } = useAuth();
   const [companyName, setCompanyName] = useState("");
   const [city, setCity] = useState("");
   const [address, setAddress] = useState("");
@@ -23,6 +24,8 @@ export const FormProfile = () => {
   const [workOvertime, setWorkOvertime] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [currentLogo, setCurrentLogo] = useState("");
+  const [removeLogo, setRemoveLogo] = useState(false);
   const [logos, setLogos] = useState<any[]>([]);
   const [cityList, setCityList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
@@ -50,11 +53,9 @@ export const FormProfile = () => {
       setWorkOvertime(infoCompany.workOvertime || "");
       setEmail(infoCompany.email || "");
       setPhone(infoCompany.phone || "");
-      if (infoCompany.logo) {
-        setLogos([{ source: infoCompany.logo }]);
-      } else {
-        setLogos([]);
-      }
+      setCurrentLogo(infoCompany.logo || "");
+      setRemoveLogo(false);
+      setLogos([]);
     }
   }, [infoCompany]);
 
@@ -66,6 +67,10 @@ export const FormProfile = () => {
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       toast.error("Email không đúng định dạng!");
+      return;
+    }
+    if (phone.trim() && !/^((0|\+?84)[35789][0-9]{8}|(0|\+?84)2[0-9]{9})$/.test(phone.trim())) {
+      toast.error("Số điện thoại không đúng định dạng!");
       return;
     }
 
@@ -85,7 +90,7 @@ export const FormProfile = () => {
 
     if (logos.length > 0 && logos[0]?.file instanceof File) {
       formData.append("logo", logos[0].file);
-    } else if (logos.length === 0) {
+    } else if (removeLogo) {
       formData.append("logo", "");
     }
 
@@ -110,8 +115,12 @@ export const FormProfile = () => {
     }
   };
 
-  if (!infoCompany) {
+  if (isLoading) {
     return <div className="text-[14px] text-[#666]">Đang tải thông tin công ty...</div>;
+  }
+
+  if (!infoCompany) {
+    return <div className="text-[14px] text-[#FF0000]">Không thể tải thông tin công ty.</div>;
   }
 
   return (
@@ -132,14 +141,33 @@ export const FormProfile = () => {
         <label htmlFor="logo" className="block font-[500] text-[14px] text-black mb-[5px]">
           Logo
         </label>
+        {currentLogo && !removeLogo && logos.length === 0 && (
+          <div className="flex items-center gap-[12px] mb-[10px]">
+            <img
+              src={currentLogo}
+              alt={companyName}
+              className="w-[80px] h-[80px] rounded-[6px] object-contain border border-[#DEDEDE] p-[4px] bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => setRemoveLogo(true)}
+              className="text-[13px] text-[#FF0000] hover:underline cursor-pointer"
+            >
+              Xóa logo hiện tại
+            </button>
+          </div>
+        )}
         <FilePond
           name="logo"
           allowMultiple={false}
           allowRemove={true}
-          labelIdle="+"
-          acceptedFileTypes={["image/*"]}
+          labelIdle={currentLogo && !removeLogo ? "Chọn ảnh mới để thay logo" : "+ Tải lên logo"}
+          acceptedFileTypes={["image/jpeg", "image/png", "image/webp", "image/gif"]}
           files={logos}
-          onupdatefiles={setLogos}
+          onupdatefiles={(files) => {
+            setLogos(files);
+            if (files.length > 0) setRemoveLogo(false);
+          }}
         />
       </div>
       <div>

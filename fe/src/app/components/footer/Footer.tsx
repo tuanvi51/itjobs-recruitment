@@ -7,7 +7,7 @@ export const Footer = () => {
         <div className="grid md:grid-cols-4 sm:grid-cols-2 grid-cols-1 gap-[24px] pb-[24px] border-b border-white/15">
           <div>
             <div className="text-white font-[800] text-[26px] mb-[10px]">
-              28.ITJobs
+              ITJobs
             </div>
             <p className="text-[#C7C7D8] text-[14px] leading-relaxed">
               Nền tảng tuyển dụng IT chất lượng cao, kết nối lập trình viên với các công ty công nghệ hàng đầu Việt Nam.
@@ -42,7 +42,7 @@ export const Footer = () => {
           </div>
         </div>
         <div className="pt-[20px] text-[#A6A6A6] font-[400] text-[14px] text-center">
-          Copyright © 2026 28.ITJobs. All rights reserved.
+          Copyright © 2026 ITJobs. All rights reserved.
         </div>
       </div>
     </footer>

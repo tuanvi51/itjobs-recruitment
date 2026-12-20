@@ -3,7 +3,7 @@ import { FormProfile } from "./FormProfile"
 
 export const metadata: Metadata = {
   title: "Thông tin công ty",
-  description: "Mô tả trang thông tin công ty...",
+  description: "Cập nhật thông tin hồ sơ và giới thiệu công ty trên ITJobs.",
 }
 
 export default function CompanyManageProfilePage() {

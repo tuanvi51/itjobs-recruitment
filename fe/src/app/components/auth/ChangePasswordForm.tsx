@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { toast } from "sonner";
+import { validatePasswordStrength } from "@/helpers/sanitize";
 
 export const ChangePasswordForm = (props: { role: "user" | "company" }) => {
   const { role } = props;
@@ -13,6 +14,11 @@ export const ChangePasswordForm = (props: { role: "user" | "company" }) => {
     e.preventDefault();
     if (!oldPassword || !newPassword) {
       toast.error("Vui lòng nhập đầy đủ mật khẩu!");
+      return;
+    }
+    const passwordErr = validatePasswordStrength(newPassword);
+    if (passwordErr) {
+      toast.error(passwordErr);
       return;
     }
     if (newPassword !== confirmPassword) {

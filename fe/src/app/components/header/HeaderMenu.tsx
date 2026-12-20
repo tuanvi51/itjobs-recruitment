@@ -13,6 +13,8 @@ export const HeaderMenu = (props: {
   const { isLogin } = useAuth();
   const [cityList, setCityList] = useState<any[]>([]);
   const [companyList, setCompanyList] = useState<any[]>([]);
+  const [openSub1, setOpenSub1] = useState<number | null>(null);
+  const [openSub2, setOpenSub2] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/city/list`)
@@ -100,13 +102,13 @@ export const HeaderMenu = (props: {
         className={
           "lg:block " +
           (showMenu
-            ? "fixed top-0 left-0 w-[280px] h-[100vh] z-[999] bg-[#000056] overflow-y-auto p-[16px]"
+            ? "fixed top-0 left-0 w-[280px] h-[100vh] z-[999] bg-[#000056] overflow-y-auto p-[16px] lg:static lg:w-auto lg:h-auto lg:bg-transparent lg:overflow-visible lg:p-0"
             : "hidden")
         }
       >
         {showMenu && (
           <div className="flex items-center justify-between pb-[12px] mb-[12px] border-b border-white/20 lg:hidden">
-            <span className="text-white font-[800] text-[20px]">28.ITJobs</span>
+            <span className="text-white font-[800] text-[20px]">ITJobs</span>
             <button
               type="button"
               onClick={onClose}
@@ -134,45 +136,72 @@ export const HeaderMenu = (props: {
                 {menu.name}
               </Link>
               {menu.children && (
-                <FaAngleDown className="text-white text-[16px]" />
+                <button
+                  type="button"
+                  onClick={() => setOpenSub1((prev) => (prev === index ? null : index))}
+                  className="text-white text-[16px] p-[4px] lg:pointer-events-none cursor-pointer"
+                  aria-label={`Mở menu con ${menu.name}`}
+                >
+                  <FaAngleDown className={openSub1 === index ? "rotate-180 transition-transform lg:rotate-0" : "transition-transform"} />
+                </button>
               )}
               {menu.children && (
-                <ul className="lg:absolute relative lg:top-[100%] top-0 left-[0px] lg:w-[260px] w-full bg-[#000065] hidden group-hover/sub-1:block z-[999] rounded-[4px] shadow-lg">
-                  {menu.children.map((menuSub1, indexSub1) => (
-                    <li
-                      key={indexSub1}
-                      className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096] relative group/sub-2 flex-wrap"
-                    >
-                      <Link
-                        href={menuSub1.link}
-                        onClick={onClose}
-                        className="text-white font-[600] text-[15px] flex-1"
+                <ul
+                  className={
+                    "lg:absolute relative lg:top-[100%] top-0 left-[0px] lg:w-[260px] w-full bg-[#000065] lg:hidden lg:group-hover/sub-1:block z-[999] rounded-[4px] shadow-lg " +
+                    (openSub1 === index ? "block" : "hidden")
+                  }
+                >
+                  {menu.children.map((menuSub1, indexSub1) => {
+                    const subKey = `${index}-${indexSub1}`;
+                    return (
+                      <li
+                        key={indexSub1}
+                        className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096] relative group/sub-2 flex-wrap"
                       >
-                        {menuSub1.name}
-                      </Link>
-                      {menuSub1.children && (
-                        <FaAngleRight className="text-white text-[14px]" />
-                      )}
-                      {menuSub1.children && (
-                        <ul className="lg:absolute relative top-[0px] lg:left-[100%] left-0 lg:w-[220px] w-full bg-[#000065] hidden group-hover/sub-2:block z-[999] rounded-[4px] shadow-lg">
-                          {menuSub1.children.map((menuSub2, indexSub2) => (
-                            <li
-                              key={indexSub2}
-                              className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096]"
-                            >
-                              <Link
-                                href={menuSub2.link}
-                                onClick={onClose}
-                                className="text-white font-[500] text-[14px] w-full"
+                        <Link
+                          href={menuSub1.link}
+                          onClick={onClose}
+                          className="text-white font-[600] text-[15px] flex-1"
+                        >
+                          {menuSub1.name}
+                        </Link>
+                        {menuSub1.children && (
+                          <button
+                            type="button"
+                            onClick={() => setOpenSub2((prev) => (prev === subKey ? null : subKey))}
+                            className="text-white text-[14px] p-[4px] lg:pointer-events-none cursor-pointer"
+                            aria-label={`Mở menu con ${menuSub1.name}`}
+                          >
+                            <FaAngleRight className={openSub2 === subKey ? "rotate-90 transition-transform lg:rotate-0" : "transition-transform"} />
+                          </button>
+                        )}
+                        {menuSub1.children && (
+                          <ul
+                            className={
+                              "lg:absolute relative top-[0px] lg:left-[100%] left-0 lg:w-[220px] w-full bg-[#000065] lg:hidden lg:group-hover/sub-2:block z-[999] rounded-[4px] shadow-lg " +
+                              (openSub2 === subKey ? "block" : "hidden")
+                            }
+                          >
+                            {menuSub1.children.map((menuSub2, indexSub2) => (
+                              <li
+                                key={indexSub2}
+                                className="py-[10px] px-[16px] rounded-[4px] flex items-center justify-between hover:bg-[#000096]"
                               >
-                                {menuSub2.name}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  ))}
+                                <Link
+                                  href={menuSub2.link}
+                                  onClick={onClose}
+                                  className="text-white font-[500] text-[14px] w-full"
+                                >
+                                  {menuSub2.name}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </li>

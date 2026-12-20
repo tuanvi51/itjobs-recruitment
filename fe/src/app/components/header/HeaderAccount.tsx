@@ -2,13 +2,28 @@
 import { useAuth } from "@/hooks/useAuth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { FaAngleDown } from "react-icons/fa6";
 import { toast } from "sonner";
 
 export const HeaderAccount = () => {
-  const { isLogin, infoUser, infoCompany, infoAdmin, refreshAuth } = useAuth();
+  const { isLogin, isLoading, infoUser, infoCompany, infoAdmin, refreshAuth } = useAuth();
   const router = useRouter();
+  const [openMenu, setOpenMenu] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpenMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   const handleLogout = async (linkRedirect: string) => {
+    setOpenMenu(false);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/logout`, {
         method: "POST",
@@ -19,21 +34,41 @@ export const HeaderAccount = () => {
         await refreshAuth();
         toast.success("Đã đăng xuất!");
         router.push(linkRedirect);
+      } else {
+        toast.error(data.message || "Đăng xuất thất bại!");
       }
     } catch {
       toast.error("Đăng xuất thất bại!");
     }
   };
 
+  if (isLoading) {
+    return <div className="w-[120px] h-[24px]" />;
+  }
+
+  const dropdownClass =
+    "absolute top-[100%] right-[0px] w-[220px] bg-[#000065] z-[999] rounded-[4px] shadow-lg py-[4px] " +
+    (openMenu ? "block" : "hidden lg:group-hover/sub-1:block");
+
   return (
-    <div className="inline-flex items-center gap-x-[5px] text-white font-[600] sm:text-[16px] text-[12px] relative group/sub-1">
+    <div
+      ref={containerRef}
+      className="inline-flex items-center gap-x-[5px] text-white font-[600] sm:text-[16px] text-[12px] relative group/sub-1"
+    >
       {isLogin ? (
         <>
           {/* Đã đăng nhập user */}
           {infoUser && (
             <>
-              <Link href="/user-manage/profile">{infoUser.fullName}</Link>
-              <ul className="absolute top-[100%] right-[0px] w-[220px] bg-[#000065] hidden group-hover/sub-1:block z-[999] rounded-[4px] shadow-lg py-[4px]">
+              <button
+                type="button"
+                onClick={() => setOpenMenu((prev) => !prev)}
+                className="inline-flex items-center gap-[6px] text-white cursor-pointer max-w-[160px] truncate"
+              >
+                <span className="truncate">{infoUser.fullName}</span>
+                <FaAngleDown className="text-[13px] shrink-0" />
+              </button>
+              <ul className={dropdownClass} onClick={() => setOpenMenu(false)}>
                 <li className="py-[10px] px-[16px] hover:bg-[#000096]">
                   <Link href="/user-manage/profile" className="text-white font-[600] text-[15px] block">
                     Thông tin cá nhân
@@ -67,8 +102,15 @@ export const HeaderAccount = () => {
           {/* Đã đăng nhập company */}
           {infoCompany && (
             <>
-              <Link href="/company-manage/dashboard">{infoCompany.companyName}</Link>
-              <ul className="absolute top-[100%] right-[0px] w-[220px] bg-[#000065] hidden group-hover/sub-1:block z-[999] rounded-[4px] shadow-lg py-[4px]">
+              <button
+                type="button"
+                onClick={() => setOpenMenu((prev) => !prev)}
+                className="inline-flex items-center gap-[6px] text-white cursor-pointer max-w-[160px] truncate"
+              >
+                <span className="truncate">{infoCompany.companyName}</span>
+                <FaAngleDown className="text-[13px] shrink-0" />
+              </button>
+              <ul className={dropdownClass} onClick={() => setOpenMenu(false)}>
                 <li className="py-[10px] px-[16px] hover:bg-[#000096]">
                   <Link href="/company-manage/dashboard" className="text-white font-[600] text-[15px] block">
                     Tổng quan (Dashboard)
@@ -112,8 +154,15 @@ export const HeaderAccount = () => {
           {/* Đã đăng nhập admin */}
           {infoAdmin && (
             <>
-              <Link href="/admin/dashboard">{infoAdmin.fullName}</Link>
-              <ul className="absolute top-[100%] right-[0px] w-[200px] bg-[#000065] hidden group-hover/sub-1:block z-[999] rounded-[4px] shadow-lg py-[4px]">
+              <button
+                type="button"
+                onClick={() => setOpenMenu((prev) => !prev)}
+                className="inline-flex items-center gap-[6px] text-white cursor-pointer max-w-[160px] truncate"
+              >
+                <span className="truncate">{infoAdmin.fullName}</span>
+                <FaAngleDown className="text-[13px] shrink-0" />
+              </button>
+              <ul className={dropdownClass} onClick={() => setOpenMenu(false)}>
                 <li className="py-[10px] px-[16px] hover:bg-[#000096]">
                   <Link href="/admin/dashboard" className="text-white font-[600] text-[15px] block">
                     Trang quản trị

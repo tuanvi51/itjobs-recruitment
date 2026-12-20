@@ -4,13 +4,14 @@ import { useAuth } from "@/hooks/useAuth";
 import JustValidate from "just-validate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const FormLogin = () => {
   const router = useRouter();
   const { isLogin, accountType } = useAuth();
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     if (isLogin && accountType === "user") {
@@ -30,9 +31,11 @@ export const FormLogin = () => {
         { rule: "required", errorMessage: "Vui lòng nhập mật khẩu!" },
       ])
       .onSuccess(async (event: any) => {
+        if (submittingRef.current) return;
         const email = event.target.email.value;
         const password = event.target.password.value;
 
+        submittingRef.current = true;
         setLoading(true);
         try {
           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/user/login`, {
@@ -51,6 +54,7 @@ export const FormLogin = () => {
         } catch {
           toast.error("Lỗi kết nối máy chủ!");
         } finally {
+          submittingRef.current = false;
           setLoading(false);
         }
       });

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @next/next/no-img-element */
 import { positionList, workingFormList } from "@/config/variable";
+import { sanitizeHtml } from "@/helpers/sanitize";
 import { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,14 +16,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const data = await res.json();
     if (data.code === "success" && data.jobDetail) {
       return {
-        title: `${data.jobDetail.title} | 28.ITJobs`,
+        title: `${data.jobDetail.title} | ITJobs`,
         description: `Tuyển dụng ${data.jobDetail.title} tại ${data.jobDetail.companyName}`,
       };
     }
   } catch {
     // ignore
   }
-  return { title: "Chi tiết công việc | 28.ITJobs" };
+  return { title: "Chi tiết công việc | ITJobs" };
 }
 
 export default async function JobDetailPage({
@@ -31,12 +32,19 @@ export default async function JobDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/job/detail/${slug}`, {
-    cache: "no-store",
-  });
-  const data = await res.json();
+  let data: any = null;
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/job/detail/${slug}`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      data = await res.json();
+    }
+  } catch {
+    data = null;
+  }
 
-  if (data.code !== "success" || !data.jobDetail) {
+  if (!data || data.code !== "success" || !data.jobDetail) {
     notFound();
   }
 
@@ -87,9 +95,12 @@ export default async function JobDetailPage({
               <div className="flex items-center gap-[8px] font-[400] text-[14px] text-[#121212] mb-[10px]">
                 <FaBriefcase className="text-[16px]" /> {workingFormLabel}
               </div>
-              {jobDetail.companyAddress && (
+              {(jobDetail.companyAddress || jobDetail.cityName) && (
                 <div className="flex items-center gap-[8px] font-[400] text-[14px] text-[#121212] mb-[10px]">
-                  <FaLocationDot className="text-[16px]" /> {jobDetail.companyAddress}
+                  <FaLocationDot className="text-[16px]" />{" "}
+                  {jobDetail.companyAddress && jobDetail.cityName && !jobDetail.companyAddress.toLowerCase().includes(jobDetail.cityName.toLowerCase())
+                    ? `${jobDetail.companyAddress}, ${jobDetail.cityName}`
+                    : (jobDetail.companyAddress || jobDetail.cityName)}
                 </div>
               )}
               <div className="flex items-center gap-[8px] font-[400] text-[14px] text-[#666] mb-[10px]">
@@ -111,7 +122,7 @@ export default async function JobDetailPage({
               <h2 className="font-[700] text-[20px] text-[#121212] mb-[12px]">Mô tả công việc</h2>
               <div
                 className="text-[15px] leading-relaxed text-[#333] space-y-2"
-                dangerouslySetInnerHTML={{ __html: jobDetail.description || "<p>Chưa có mô tả chi tiết.</p>" }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(jobDetail.description || "<p>Chưa có mô tả chi tiết.</p>") }}
               />
             </div>
 

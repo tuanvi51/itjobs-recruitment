@@ -51,7 +51,7 @@ export default function AdminLoginPage() {
     <div className="min-h-screen bg-[#F5F7FA] flex items-center justify-center px-[16px]">
       <div className="bg-white border border-[#DEDEDE] rounded-[8px] p-[36px] w-full max-w-[460px] shadow-sm">
         <div className="text-center mb-[24px]">
-          <div className="text-[28px] font-[800] text-[#000071]">28.ITJobs Admin</div>
+          <div className="text-[28px] font-[800] text-[#000071]">ITJobs Admin</div>
           <p className="text-[14px] text-[#666] mt-[4px]">Đăng nhập hệ thống quản trị</p>
         </div>
 
@@ -62,7 +62,7 @@ export default function AdminLoginPage() {
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@28itjobs.com"
+              placeholder="admin@itjobs.com"
               className="w-full h-[46px] border border-[#DEDEDE] rounded-[4px] px-[16px] text-[14px]"
             />
           </div>
@@ -86,7 +86,7 @@ export default function AdminLoginPage() {
 
         <div className="mt-[20px] text-center">
           <Link href="/" className="text-[14px] text-[#0088FF] hover:underline">
-            ← Về trang chủ 28.ITJobs
+            ← Về trang chủ ITJobs
           </Link>
         </div>
       </div>

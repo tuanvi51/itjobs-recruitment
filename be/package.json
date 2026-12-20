@@ -19,7 +19,8 @@
     "nodemailer": "^10.6.4"
   },
   "scripts": {
-    "start": "nodemon index.ts"
+    "start": "nodemon index.ts",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@types/cookie-parser": "^1.4.10",

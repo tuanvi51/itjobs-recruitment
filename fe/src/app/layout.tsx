@@ -5,7 +5,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { LayoutShell } from "./components/LayoutShell";
 
 export const metadata: Metadata = {
-  title: "28.ITJobs - Tuyển dụng IT hàng đầu",
+  title: "ITJobs - Tuyển dụng IT hàng đầu",
   description: "Trang web tuyển dụng IT hàng đầu Việt Nam.",
 };
 

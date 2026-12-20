@@ -11,9 +11,12 @@ export default function AdminCitiesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [fetchError, setFetchError] = useState("");
 
   const fetchList = () => {
     setLoading(true);
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/city/list`, {
       credentials: "include",
     })
@@ -21,9 +24,13 @@ export default function AdminCitiesPage() {
       .then((data) => {
         if (data.code === "success") {
           setCityList((data.cityList || []).map((c: any) => ({ ...c, id: c._id })));
+        } else {
+          setFetchError(data.message || "Không thể tải danh sách thành phố.");
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        setFetchError("Lỗi kết nối máy chủ!");
+      })
       .finally(() => setLoading(false));
   };
 
@@ -33,10 +40,12 @@ export default function AdminCitiesPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!newCity.trim()) {
       toast.error("Vui lòng nhập tên thành phố!");
       return;
     }
+    setSubmitting(true);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/city/create`, {
         method: "POST",
@@ -54,11 +63,18 @@ export default function AdminCitiesPage() {
       }
     } catch {
       toast.error("Thêm thành phố thất bại!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleSaveEdit = async (id: string) => {
-    if (!editingName.trim()) return;
+    if (submitting) return;
+    if (!editingName.trim()) {
+      toast.error("Vui lòng nhập tên thành phố!");
+      return;
+    }
+    setSubmitting(true);
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/city/edit/${id}`, {
         method: "PATCH",
@@ -76,6 +92,8 @@ export default function AdminCitiesPage() {
       }
     } catch {
       toast.error("Cập nhật thất bại!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -93,7 +111,8 @@ export default function AdminCitiesPage() {
         />
         <button
           type="submit"
-          className="bg-[#0088FF] hover:bg-[#0070d6] text-white font-[600] text-[14px] px-[18px] rounded-[6px] cursor-pointer"
+          disabled={submitting}
+          className="bg-[#0088FF] hover:bg-[#0070d6] disabled:opacity-60 text-white font-[600] text-[14px] px-[18px] rounded-[6px] cursor-pointer"
         >
           + Thêm mới
         </button>
@@ -102,6 +121,10 @@ export default function AdminCitiesPage() {
       <div className="bg-white border border-[#DEDEDE] rounded-[8px] max-w-[700px]">
         {loading ? (
           <div className="p-[24px] text-[#666]">Đang tải...</div>
+        ) : fetchError ? (
+          <div className="p-[24px] text-[#FF0000]">{fetchError}</div>
+        ) : cityList.length === 0 ? (
+          <div className="p-[24px] text-[#666]">Chưa có tỉnh/thành phố nào.</div>
         ) : (
           <table className="w-full text-left border-collapse text-[14px]">
             <thead>
@@ -119,6 +142,14 @@ export default function AdminCitiesPage() {
                         type="text"
                         value={editingName}
                         onChange={(e) => setEditingName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveEdit(c.id);
+                          } else if (e.key === "Escape") {
+                            setEditingId(null);
+                          }
+                        }}
                         className="border border-[#0088FF] rounded px-[10px] py-[4px] w-full"
                       />
                     ) : (
@@ -130,8 +161,9 @@ export default function AdminCitiesPage() {
                       <>
                         <button
                           type="button"
+                          disabled={submitting}
                           onClick={() => handleSaveEdit(c.id)}
-                          className="bg-[#47BE02] text-white text-[13px] px-[12px] py-[6px] rounded cursor-pointer"
+                          className="bg-[#47BE02] disabled:opacity-60 text-white text-[13px] px-[12px] py-[6px] rounded cursor-pointer"
                         >
                           Lưu
                         </button>

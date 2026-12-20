@@ -32,7 +32,7 @@ router.post(
 
 router.post(
   '/reset-password',
-  authMiddleware.verifyTokenCompany,
+  authMiddleware.verifyResetTokenCompany,
   companyValidate.resetPasswordPost,
   companyController.resetPasswordPost
 );

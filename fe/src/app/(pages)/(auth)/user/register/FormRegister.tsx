@@ -3,12 +3,13 @@
 import JustValidate from "just-validate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-export const FormRegiter = () => {
+export const FormRegister = () => {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     const validator = new JustValidate("#registerForm");
@@ -16,7 +17,7 @@ export const FormRegiter = () => {
     validator
       .addField("#fullName", [
         { rule: "required", errorMessage: "Vui lòng nhập họ tên!" },
-        { rule: "minLength", value: 5, errorMessage: "Họ tên phải có ít nhất 5 ký tự!" },
+        { rule: "minLength", value: 3, errorMessage: "Họ tên phải có ít nhất 3 ký tự!" },
         { rule: "maxLength", value: 50, errorMessage: "Họ tên không được vượt quá 50 ký tự!" },
       ])
       .addField("#email", [
@@ -32,10 +33,12 @@ export const FormRegiter = () => {
         { validator: (value: string) => /[@$!%*?&]/.test(value), errorMessage: "Mật khẩu phải chứa ít nhất một ký tự đặc biệt!" },
       ])
       .onSuccess(async (event: any) => {
+        if (submittingRef.current) return;
         const fullName = event.target.fullName.value;
         const email = event.target.email.value;
         const password = event.target.password.value;
 
+        submittingRef.current = true;
         setLoading(true);
         try {
           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/user/register`, {
@@ -53,6 +56,7 @@ export const FormRegiter = () => {
         } catch {
           toast.error("Lỗi kết nối máy chủ!");
         } finally {
+          submittingRef.current = false;
           setLoading(false);
         }
       });

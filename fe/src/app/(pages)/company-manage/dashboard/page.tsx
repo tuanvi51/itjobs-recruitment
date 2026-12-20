@@ -8,8 +8,10 @@ export default function CompanyDashboardPage() {
   const [stats, setStats] = useState<any>(null);
   const [recentCVs, setRecentCVs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/dashboard`, {
       credentials: "include",
     })
@@ -18,15 +20,29 @@ export default function CompanyDashboardPage() {
         if (data.code === "success") {
           setStats(data.stats);
           setRecentCVs(data.recentCVs || []);
+        } else {
+          setFetchError(data.message || "Không thể tải bảng điều khiển.");
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        setFetchError("Lỗi kết nối máy chủ!");
+      })
       .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
     return (
       <div className="py-[60px] text-center text-[#666]">Đang tải bảng điều khiển...</div>
+    );
+  }
+
+  if (fetchError) {
+    return (
+      <div className="py-[60px] container mx-auto px-[16px]">
+        <div className="text-center text-[#FF0000] py-[32px] border border-dashed border-[#FFCCCC] rounded-[8px]">
+          {fetchError}
+        </div>
+      </div>
     );
   }
 
@@ -126,6 +142,7 @@ export default function CompanyDashboardPage() {
                         <td className="py-[12px]">
                           <Link
                             href={`/company-manage/cv/detail/${cv.id}`}
+                            prefetch={false}
                             className="bg-[#0088FF] text-white text-[13px] px-[12px] py-[6px] rounded-[4px]"
                           >
                             Xem chi tiết

@@ -3,12 +3,13 @@
 import JustValidate from "just-validate";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const FormRegister = () => {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     const validator = new JustValidate("#registerForm");
@@ -31,10 +32,12 @@ export const FormRegister = () => {
         { validator: (value: string) => /[@$!%*?&]/.test(value), errorMessage: "Mật khẩu phải chứa ít nhất một ký tự đặc biệt!" },
       ])
       .onSuccess(async (event: any) => {
+        if (submittingRef.current) return;
         const companyName = event.target.companyName.value;
         const email = event.target.email.value;
         const password = event.target.password.value;
 
+        submittingRef.current = true;
         setLoading(true);
         try {
           const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/register`, {
@@ -52,6 +55,7 @@ export const FormRegister = () => {
         } catch {
           toast.error("Lỗi kết nối máy chủ!");
         } finally {
+          submittingRef.current = false;
           setLoading(false);
         }
       });

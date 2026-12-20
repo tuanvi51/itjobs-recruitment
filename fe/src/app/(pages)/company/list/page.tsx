@@ -3,7 +3,7 @@ import { CompanyList } from "./CompanyList"
 
 export const metadata: Metadata = {
   title: "Danh sách công ty",
-  description: "Mô tả trang danh sách công ty...",
+  description: "Khám phá danh sách các công ty công nghệ hàng đầu đang tuyển dụng trên ITJobs.",
 }
 
 export default function CompanyListPage() {

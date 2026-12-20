@@ -4,13 +4,14 @@ import AccountUser from "../models/account-user.model";
 import AccountCompany from "../models/account-company.model";
 import AccountAdmin from "../models/account-admin.model";
 import { AccountRequest } from "../interfaces/request.interface";
+import { getCookieOptions, getJwtSecret } from "../helpers/generate.helper";
 
 const clearTokenCookie = (res: Response) => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV == "production",
-    sameSite: "lax"
-  });
+  res.clearCookie("token", getCookieOptions());
+};
+
+const clearResetTokenCookie = (res: Response) => {
+  res.clearCookie("resetToken", getCookieOptions());
 };
 
 export const verifyTokenUser = async (req: AccountRequest, res: Response, next: NextFunction) => {
@@ -25,10 +26,10 @@ export const verifyTokenUser = async (req: AccountRequest, res: Response, next: 
       return;
     }
 
-    const decoded = jwt.verify(token, `${process.env.JWT_SECRET}`) as jwt.JwtPayload;
-    const { id, email, accountType } = decoded;
+    const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
 
-    if (accountType && accountType !== "user") {
+    if (purpose === "password_reset" || (accountType && accountType !== "user")) {
       res.json({
         code: "error",
         message: "Bạn không có quyền truy cập chức năng của ứng viên!"
@@ -79,6 +80,58 @@ export const verifyTokenUser = async (req: AccountRequest, res: Response, next: 
   }
 };
 
+export const verifyResetTokenUser = async (req: AccountRequest, res: Response, next: NextFunction) => {
+  try {
+    const resetToken = req.cookies.resetToken;
+
+    if (!resetToken) {
+      res.json({
+        code: "error",
+        message: "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn!"
+      });
+      return;
+    }
+
+    const decoded = jwt.verify(resetToken, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
+
+    if (purpose !== "password_reset" || accountType !== "user") {
+      clearResetTokenCookie(res);
+      res.json({
+        code: "error",
+        message: "Phiên đặt lại mật khẩu không hợp lệ!"
+      });
+      return;
+    }
+
+    const existAccount = await AccountUser.findOne({
+      _id: id,
+      email: email,
+      deleted: { $ne: true },
+      status: { $ne: "inactive" }
+    });
+
+    if (!existAccount) {
+      clearResetTokenCookie(res);
+      res.json({
+        code: "error",
+        message: "Tài khoản không tồn tại hoặc đã bị khóa!"
+      });
+      return;
+    }
+
+    req.account = existAccount;
+    req.accountType = "user";
+    next();
+  } catch (error) {
+    clearResetTokenCookie(res);
+    res.json({
+      code: "error",
+      message: "Phiên đặt lại mật khẩu đã hết hạn, vui lòng xác thực OTP lại!"
+    });
+  }
+};
+
 export const verifyTokenCompany = async (req: AccountRequest, res: Response, next: NextFunction) => {
   try {
     const token = req.cookies.token;
@@ -91,10 +144,10 @@ export const verifyTokenCompany = async (req: AccountRequest, res: Response, nex
       return;
     }
 
-    const decoded = jwt.verify(token, `${process.env.JWT_SECRET}`) as jwt.JwtPayload;
-    const { id, email, accountType } = decoded;
+    const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
 
-    if (accountType && accountType !== "company") {
+    if (purpose === "password_reset" || (accountType && accountType !== "company")) {
       res.json({
         code: "error",
         message: "Bạn không có quyền truy cập chức năng của nhà tuyển dụng!"
@@ -145,6 +198,58 @@ export const verifyTokenCompany = async (req: AccountRequest, res: Response, nex
   }
 };
 
+export const verifyResetTokenCompany = async (req: AccountRequest, res: Response, next: NextFunction) => {
+  try {
+    const resetToken = req.cookies.resetToken;
+
+    if (!resetToken) {
+      res.json({
+        code: "error",
+        message: "Phiên đặt lại mật khẩu không hợp lệ hoặc đã hết hạn!"
+      });
+      return;
+    }
+
+    const decoded = jwt.verify(resetToken, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
+
+    if (purpose !== "password_reset" || accountType !== "company") {
+      clearResetTokenCookie(res);
+      res.json({
+        code: "error",
+        message: "Phiên đặt lại mật khẩu không hợp lệ!"
+      });
+      return;
+    }
+
+    const existAccount = await AccountCompany.findOne({
+      _id: id,
+      email: email,
+      deleted: { $ne: true },
+      status: { $ne: "inactive" }
+    });
+
+    if (!existAccount) {
+      clearResetTokenCookie(res);
+      res.json({
+        code: "error",
+        message: "Tài khoản công ty không tồn tại hoặc đã bị khóa!"
+      });
+      return;
+    }
+
+    req.account = existAccount;
+    req.accountType = "company";
+    next();
+  } catch (error) {
+    clearResetTokenCookie(res);
+    res.json({
+      code: "error",
+      message: "Phiên đặt lại mật khẩu đã hết hạn, vui lòng xác thực OTP lại!"
+    });
+  }
+};
+
 export const verifyTokenAdmin = async (req: AccountRequest, res: Response, next: NextFunction) => {
   try {
     const token = req.cookies.token;
@@ -157,10 +262,10 @@ export const verifyTokenAdmin = async (req: AccountRequest, res: Response, next:
       return;
     }
 
-    const decoded = jwt.verify(token, `${process.env.JWT_SECRET}`) as jwt.JwtPayload;
-    const { id, email, accountType } = decoded;
+    const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
 
-    if (accountType !== "admin") {
+    if (purpose === "password_reset" || accountType !== "admin") {
       res.json({
         code: "error",
         message: "Bạn không có quyền truy cập trang quản trị!"
@@ -208,8 +313,17 @@ export const verifyTokenAny = async (req: AccountRequest, res: Response, next: N
       return;
     }
 
-    const decoded = jwt.verify(token, `${process.env.JWT_SECRET}`) as jwt.JwtPayload;
-    const { id, email, accountType } = decoded;
+    const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload;
+    const { id, email, accountType, purpose } = decoded;
+
+    if (purpose === "password_reset") {
+      clearTokenCookie(res);
+      res.json({
+        code: "error",
+        message: "Token không hợp lệ!"
+      });
+      return;
+    }
 
     if (accountType === "user" || !accountType) {
       const user = await AccountUser.findOne({ _id: id, email, deleted: { $ne: true }, status: { $ne: "inactive" } });
@@ -241,11 +355,13 @@ export const verifyTokenAny = async (req: AccountRequest, res: Response, next: N
       }
     }
 
+    clearTokenCookie(res);
     res.json({
       code: "error",
       message: "Token không hợp lệ!"
     });
   } catch (error) {
+    clearTokenCookie(res);
     res.json({
       code: "error",
       message: "Token không hợp lệ!"
@@ -257,17 +373,19 @@ export const optionalAuthUser = async (req: AccountRequest, res: Response, next:
   try {
     const token = req.cookies.token;
     if (token) {
-      const decoded = jwt.verify(token, `${process.env.JWT_SECRET}`) as jwt.JwtPayload;
-      const { id, email } = decoded;
-      const existUser = await AccountUser.findOne({
-        _id: id,
-        email: email,
-        deleted: { $ne: true },
-        status: { $ne: "inactive" }
-      });
-      if (existUser) {
-        req.account = existUser;
-        req.accountType = "user";
+      const decoded = jwt.verify(token, getJwtSecret()) as jwt.JwtPayload;
+      const { id, email, accountType, purpose } = decoded;
+      if (purpose !== "password_reset" && (!accountType || accountType === "user")) {
+        const existUser = await AccountUser.findOne({
+          _id: id,
+          email: email,
+          deleted: { $ne: true },
+          status: { $ne: "inactive" }
+        });
+        if (existUser) {
+          req.account = existUser;
+          req.accountType = "user";
+        }
       }
     }
   } catch (error) {

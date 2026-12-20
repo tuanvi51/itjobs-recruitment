@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @next/next/no-img-element */
 "use client";
 import { EditorMCE } from "@/app/components/editor/EditorMCE";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FilePond, registerPlugin } from "react-filepond";
 import "filepond/dist/filepond.min.css";
 import FilePondPluginFileValidateType from "filepond-plugin-file-validate-type";
@@ -16,16 +18,23 @@ export const FormEdit = (props: { id: string }) => {
   const { id } = props;
   const editorRef = useRef<any>(null);
   const [jobDetail, setJobDetail] = useState<any>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
   const [title, setTitle] = useState("");
   const [salaryMin, setSalaryMin] = useState("");
   const [salaryMax, setSalaryMax] = useState("");
   const [position, setPosition] = useState("intern");
   const [workingForm, setWorkingForm] = useState("office");
   const [technologies, setTechnologies] = useState("");
-  const [images, setImages] = useState<any[]>([]);
+  const [existingImages, setExistingImages] = useState<string[]>([]);
+  const [newImages, setNewImages] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
+  const loadJob = useCallback((silent = false) => {
+    if (!silent) {
+      setInitialLoading(true);
+      setFetchError("");
+    }
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/job/edit/${id}`, {
       credentials: "include",
     })
@@ -40,15 +49,32 @@ export const FormEdit = (props: { id: string }) => {
           setPosition(j.position || "intern");
           setWorkingForm(j.workingForm || "office");
           setTechnologies((j.technologies || []).join(", "));
-          if (Array.isArray(j.images) && j.images.length > 0) {
-            setImages(j.images.map((url: string) => ({ source: url })));
-          }
-        } else {
-          toast.error(data.message || "Không tìm thấy công việc!");
+          setExistingImages(Array.isArray(j.images) ? j.images : []);
+          setNewImages([]);
+        } else if (!silent) {
+          const msg = data.message || "Không tìm thấy công việc!";
+          setFetchError(msg);
+          toast.error(msg);
         }
       })
-      .catch(() => toast.error("Lỗi tải dữ liệu công việc!"));
+      .catch(() => {
+        if (!silent) {
+          setFetchError("Lỗi tải dữ liệu công việc!");
+          toast.error("Lỗi tải dữ liệu công việc!");
+        }
+      })
+      .finally(() => {
+        if (!silent) setInitialLoading(false);
+      });
   }, [id]);
+
+  useEffect(() => {
+    loadJob();
+  }, [loadJob]);
+
+  const handleRemoveExistingImage = (urlToRemove: string) => {
+    setExistingImages((prev) => prev.filter((url) => url !== urlToRemove));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,8 +82,17 @@ export const FormEdit = (props: { id: string }) => {
       toast.error("Vui lòng nhập tên công việc!");
       return;
     }
+    const minVal = salaryMin ? Number(salaryMin) : 0;
+    const maxVal = salaryMax ? Number(salaryMax) : 0;
+    if (maxVal > 0 && minVal > maxVal) {
+      toast.error("Mức lương tối thiểu không được lớn hơn mức lương tối đa!");
+      return;
+    }
 
-    const description = editorRef.current ? editorRef.current.getContent() : (jobDetail?.description || "");
+    const description =
+      editorRef.current && !editorRef.current.destroyed
+        ? editorRef.current.getContent()
+        : (jobDetail?.description || "");
 
     const formData = new FormData();
     formData.append("title", title.trim());
@@ -67,17 +102,13 @@ export const FormEdit = (props: { id: string }) => {
     formData.append("workingForm", workingForm);
     formData.append("technologies", technologies.trim());
     formData.append("description", description);
+    formData.append("keepImages", JSON.stringify(existingImages));
 
-    // Giữ lại các ảnh cũ chưa bị xóa + upload ảnh mới
-    const keptUrls: string[] = [];
-    for (const item of images) {
+    for (const item of newImages) {
       if (item?.file instanceof File) {
         formData.append("images", item.file);
-      } else if (typeof item?.source === "string") {
-        keptUrls.push(item.source);
       }
     }
-    formData.append("keepImages", JSON.stringify(keptUrls));
 
     setLoading(true);
     try {
@@ -91,6 +122,7 @@ export const FormEdit = (props: { id: string }) => {
         toast.error(data.message);
       } else if (data.code === "success") {
         toast.success(data.message);
+        loadJob(true);
       }
     } catch {
       toast.error("Cập nhật công việc thất bại!");
@@ -99,9 +131,24 @@ export const FormEdit = (props: { id: string }) => {
     }
   };
 
-  if (!jobDetail) {
+  if (initialLoading) {
     return <div className="text-[14px] text-[#666]">Đang tải dữ liệu công việc...</div>;
   }
+
+  if (fetchError || !jobDetail) {
+    return (
+      <div className="text-center py-[30px] border border-dashed border-[#FFCCCC] rounded-[8px]">
+        <div className="text-[14px] text-[#FF0000] mb-[12px]">
+          {fetchError || "Không tìm thấy công việc!"}
+        </div>
+        <Link href="/company-manage/job/list" className="text-[14px] text-[#0088FF] underline">
+          ← Quay lại danh sách công việc
+        </Link>
+      </div>
+    );
+  }
+
+  const remainingSlots = Math.max(0, 8 - existingImages.length);
 
   return (
     <form onSubmit={handleSubmit} className="grid sm:grid-cols-2 grid-cols-1 gap-x-[20px] gap-y-[15px]">
@@ -186,19 +233,38 @@ export const FormEdit = (props: { id: string }) => {
         />
       </div>
       <div className="sm:col-span-2">
-        <label htmlFor="images" className="block font-[500] text-[14px] text-black mb-[5px]">
-          Danh sách ảnh
+        <label className="block font-[500] text-[14px] text-black mb-[5px]">
+          Danh sách ảnh (tối đa 8 ảnh)
         </label>
-        <FilePond
-          name="images"
-          allowMultiple={true}
-          allowRemove={true}
-          labelIdle="+"
-          acceptedFileTypes={["image/*"]}
-          files={images}
-          onupdatefiles={setImages}
-          maxFiles={8}
-        />
+        {existingImages.length > 0 && (
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-[10px] mb-[12px]">
+            {existingImages.map((url, idx) => (
+              <div key={idx} className="relative border border-[#DEDEDE] rounded-[6px] overflow-hidden aspect-[4/3]">
+                <img src={url} alt="" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => handleRemoveExistingImage(url)}
+                  className="absolute top-[4px] right-[4px] w-[22px] h-[22px] rounded-full bg-black/70 text-white text-[13px] flex items-center justify-center cursor-pointer"
+                  aria-label="Xóa ảnh"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {remainingSlots > 0 && (
+          <FilePond
+            name="images"
+            allowMultiple={true}
+            allowRemove={true}
+            labelIdle={`+ Thêm ảnh mới (còn tối đa ${remainingSlots} ảnh)`}
+            acceptedFileTypes={["image/jpeg", "image/png", "image/webp", "image/gif"]}
+            files={newImages}
+            onupdatefiles={setNewImages}
+            maxFiles={remainingSlots}
+          />
+        )}
       </div>
       <div className="sm:col-span-2">
         <label htmlFor="description" className="block font-[500] text-[14px] text-black mb-[5px]">

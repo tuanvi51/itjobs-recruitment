@@ -3,7 +3,7 @@ import { CVList } from "./CVList"
 
 export const metadata: Metadata = {
   title: "Quản lý CV đã gửi",
-  description: "Mô tả trang quản lý CV đã gửi...",
+  description: "Theo dõi trạng thái các hồ sơ CV đã ứng tuyển trên ITJobs.",
 }
 
 export default function UserManageCVListPage() {

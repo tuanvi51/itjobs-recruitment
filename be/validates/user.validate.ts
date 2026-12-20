@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import Joi from "joi";
 
+const phoneRegex = /^(0[35789]|(\+?84)[35789])[0-9]{8}$/;
+
 const passwordRule = Joi.string()
   .required()
   .min(8)
@@ -12,6 +14,7 @@ const passwordRule = Joi.string()
     return value;
   })
   .messages({
+    "any.required": "Vui lòng nhập mật khẩu!",
     "string.empty": "Vui lòng nhập mật khẩu!",
     "string.min": "Mật khẩu phải chứa ít nhất 8 ký tự!",
     "password.uppercase": "Mật khẩu phải chứa ít nhất một chữ cái in hoa!",
@@ -22,7 +25,7 @@ const passwordRule = Joi.string()
 
 const validateBody = (schema: Joi.ObjectSchema) => {
   return (req: Request, res: Response, next: NextFunction) => {
-    const { error } = schema.validate(req.body, { allowUnknown: true });
+    const { error } = schema.validate(req.body || {}, { allowUnknown: true });
     if (error) {
       res.json({
         code: "error",
@@ -37,17 +40,21 @@ const validateBody = (schema: Joi.ObjectSchema) => {
 export const registerPost = validateBody(Joi.object({
   fullName: Joi.string()
     .required()
-    .min(5)
+    .trim()
+    .min(3)
     .max(50)
     .messages({
+      "any.required": "Vui lòng nhập họ tên!",
       "string.empty": "Vui lòng nhập họ tên!",
-      "string.min": "Họ tên phải có ít nhất 5 ký tự!",
+      "string.min": "Họ tên phải có ít nhất 3 ký tự!",
       "string.max": "Họ tên không được vượt quá 50 ký tự!"
     }),
   email: Joi.string()
     .required()
+    .trim()
     .email()
     .messages({
+      "any.required": "Vui lòng nhập email của bạn!",
       "string.empty": "Vui lòng nhập email của bạn!",
       "string.email": "Email không đúng định dạng!"
     }),
@@ -57,14 +64,17 @@ export const registerPost = validateBody(Joi.object({
 export const loginPost = validateBody(Joi.object({
   email: Joi.string()
     .required()
+    .trim()
     .email()
     .messages({
+      "any.required": "Vui lòng nhập email của bạn!",
       "string.empty": "Vui lòng nhập email của bạn!",
       "string.email": "Email không đúng định dạng!"
     }),
   password: Joi.string()
     .required()
     .messages({
+      "any.required": "Vui lòng nhập mật khẩu!",
       "string.empty": "Vui lòng nhập mật khẩu!"
     }),
 }));
@@ -72,49 +82,75 @@ export const loginPost = validateBody(Joi.object({
 export const profilePatch = validateBody(Joi.object({
   fullName: Joi.string()
     .required()
+    .trim()
     .min(3)
     .max(50)
     .messages({
+      "any.required": "Vui lòng nhập họ tên!",
       "string.empty": "Vui lòng nhập họ tên!",
       "string.min": "Họ tên phải có ít nhất 3 ký tự!",
       "string.max": "Họ tên không được vượt quá 50 ký tự!"
     }),
   email: Joi.string()
     .required()
+    .trim()
     .email()
     .messages({
+      "any.required": "Vui lòng nhập email!",
       "string.empty": "Vui lòng nhập email!",
       "string.email": "Email không đúng định dạng!"
     }),
-  phone: Joi.string().allow("", null),
+  phone: Joi.string()
+    .allow("", null)
+    .trim()
+    .custom((value, helpers) => {
+      if (value && !phoneRegex.test(value)) {
+        return helpers.error("phone.invalid");
+      }
+      return value;
+    })
+    .messages({
+      "phone.invalid": "Số điện thoại không đúng định dạng!"
+    }),
   avatar: Joi.string().allow("", null)
 }));
 
 export const changePasswordPatch = validateBody(Joi.object({
   oldPassword: Joi.string().required().messages({
+    "any.required": "Vui lòng nhập mật khẩu hiện tại!",
     "string.empty": "Vui lòng nhập mật khẩu hiện tại!"
   }),
   newPassword: passwordRule
 }));
 
 export const forgotPasswordPost = validateBody(Joi.object({
-  email: Joi.string().required().email().messages({
+  email: Joi.string().required().trim().email().messages({
+    "any.required": "Vui lòng nhập email!",
     "string.empty": "Vui lòng nhập email!",
     "string.email": "Email không đúng định dạng!"
   })
 }));
 
 export const otpPasswordPost = validateBody(Joi.object({
-  email: Joi.string().required().email().messages({
+  email: Joi.string().required().trim().email().messages({
+    "any.required": "Vui lòng nhập email!",
     "string.empty": "Vui lòng nhập email!",
     "string.email": "Email không đúng định dạng!"
   }),
-  otp: Joi.string().required().length(6).messages({
+  otp: Joi.string().required().trim().pattern(/^\d{6}$/).messages({
+    "any.required": "Vui lòng nhập mã OTP!",
     "string.empty": "Vui lòng nhập mã OTP!",
-    "string.length": "Mã OTP phải gồm 6 chữ số!"
+    "string.pattern.base": "Mã OTP phải gồm 6 chữ số!"
   })
 }));
 
 export const resetPasswordPost = validateBody(Joi.object({
   password: passwordRule
+}));
+
+export const toggleSavedJobPost = validateBody(Joi.object({
+  jobId: Joi.string().required().trim().messages({
+    "any.required": "Thiếu mã công việc!",
+    "string.empty": "Thiếu mã công việc!"
+  })
 }));

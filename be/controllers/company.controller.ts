@@ -7,7 +7,8 @@ import Job from "../models/job.model";
 import City from "../models/city.model";
 import CV from "../models/cv.model";
 import ForgotPassword from "../models/forgot-password.model";
-import { escapeRegex, generateRandomNumber } from "../helpers/generate.helper";
+import SavedJob from "../models/saved-job.model";
+import { escapeHtml, escapeRegex, generateRandomNumber, getCookieOptions, getJwtSecret, isValidObjectId, sanitizeHtml } from "../helpers/generate.helper";
 import { sendMail } from "../helpers/mail.helper";
 
 const signTokenAndSetCookie = (res: Response, id: string, email: string) => {
@@ -17,15 +18,31 @@ const signTokenAndSetCookie = (res: Response, id: string, email: string) => {
       email: email,
       accountType: "company"
     },
-    `${process.env.JWT_SECRET}`,
+    getJwtSecret(),
     { expiresIn: "1d" }
   );
 
   res.cookie("token", token, {
-    maxAge: 24 * 60 * 60 * 1000,
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax"
+    ...getCookieOptions(),
+    maxAge: 24 * 60 * 60 * 1000
+  });
+};
+
+const signResetTokenAndSetCookie = (res: Response, id: string, email: string) => {
+  const resetToken = jwt.sign(
+    {
+      id: id,
+      email: email,
+      accountType: "company",
+      purpose: "password_reset"
+    },
+    getJwtSecret(),
+    { expiresIn: "10m" }
+  );
+
+  res.cookie("resetToken", resetToken, {
+    ...getCookieOptions(),
+    maxAge: 10 * 60 * 1000
   });
 };
 
@@ -109,6 +126,7 @@ export const loginPost = async (req: Request, res: Response) => {
     }
 
     signTokenAndSetCookie(res, existAccount.id, existAccount.email || email);
+    res.clearCookie("resetToken", getCookieOptions());
 
     res.json({
       code: "success",
@@ -142,16 +160,35 @@ export const profilePatch = async (req: AccountRequest, res: Response) => {
       }
     }
 
+    const cityId = `${req.body.city || ""}`.trim();
+    if (cityId) {
+      if (!isValidObjectId(cityId)) {
+        res.json({
+          code: "error",
+          message: "Thành phố không hợp lệ!"
+        });
+        return;
+      }
+      const existCity = await City.findOne({ _id: cityId });
+      if (!existCity) {
+        res.json({
+          code: "error",
+          message: "Thành phố không tồn tại!"
+        });
+        return;
+      }
+    }
+
     const updateData: any = {
       companyName: `${req.body.companyName || ""}`.trim(),
       email: email,
-      city: `${req.body.city || ""}`.trim(),
+      city: cityId,
       address: `${req.body.address || ""}`.trim(),
       companyModel: `${req.body.companyModel || ""}`.trim(),
       companyEmployees: `${req.body.companyEmployees || ""}`.trim(),
       workingTime: `${req.body.workingTime || ""}`.trim(),
       workOvertime: `${req.body.workOvertime || ""}`.trim(),
-      description: `${req.body.description || ""}`,
+      description: sanitizeHtml(`${req.body.description || ""}`),
       phone: `${req.body.phone || ""}`.trim()
     };
 
@@ -231,7 +268,8 @@ export const forgotPasswordPost = async (req: Request, res: Response) => {
 
     const existEmailInForgot = await ForgotPassword.findOne({
       email: email,
-      accountType: "company"
+      accountType: "company",
+      expireAt: { $gt: new Date() }
     });
 
     if (existEmailInForgot) {
@@ -242,21 +280,33 @@ export const forgotPasswordPost = async (req: Request, res: Response) => {
       return;
     }
 
+    await ForgotPassword.deleteMany({ email: email, accountType: "company" });
+
     const otp = generateRandomNumber(6);
     const newRecord = new ForgotPassword({
       email: email,
       otp: otp,
       accountType: "company",
+      attempts: 0,
       expireAt: new Date(Date.now() + 5 * 60 * 1000)
     });
     await newRecord.save();
 
-    sendMail(
+    const mailSent = await sendMail(
       email,
-      "[28.ITJobs] Mã OTP lấy lại mật khẩu nhà tuyển dụng",
+      "[ITJobs] Mã OTP lấy lại mật khẩu nhà tuyển dụng",
       `<p>Mã OTP xác thực của bạn là: <b style="color: green; font-size: 20px;">${otp}</b></p>
        <p>Mã có hiệu lực trong 5 phút. Vui lòng không chia sẻ cho bất kỳ ai.</p>`
     );
+
+    if (!mailSent) {
+      await ForgotPassword.deleteOne({ _id: newRecord.id });
+      res.json({
+        code: "error",
+        message: "Hệ thống chưa thể gửi email OTP lúc này, vui lòng thử lại sau!"
+      });
+      return;
+    }
 
     res.json({
       code: "success",
@@ -276,13 +326,31 @@ export const otpPasswordPost = async (req: Request, res: Response) => {
     const email = `${req.body.email || ""}`.trim().toLowerCase();
     const otp = `${req.body.otp || ""}`.trim();
 
-    const existRecord = await ForgotPassword.findOne({
+    const now = new Date();
+    const consumedRecord = await ForgotPassword.findOneAndDelete({
       email: email,
       otp: otp,
-      accountType: "company"
+      accountType: "company",
+      attempts: { $lt: 5 },
+      expireAt: { $gt: now }
     });
 
-    if (!existRecord) {
+    if (!consumedRecord) {
+      const updated = await ForgotPassword.findOneAndUpdate(
+        { email: email, accountType: "company", expireAt: { $gt: now } },
+        { $inc: { attempts: 1 } },
+        { new: true }
+      );
+
+      if (updated && (updated.attempts || 0) >= 5) {
+        await ForgotPassword.deleteOne({ _id: updated.id });
+        res.json({
+          code: "error",
+          message: "Bạn đã nhập sai OTP quá 5 lần. Vui lòng yêu cầu mã mới!"
+        });
+        return;
+      }
+
       res.json({
         code: "error",
         message: "Mã OTP không chính xác hoặc đã hết hạn!"
@@ -292,19 +360,19 @@ export const otpPasswordPost = async (req: Request, res: Response) => {
 
     const account = await AccountCompany.findOne({
       email: email,
-      deleted: { $ne: true }
+      deleted: { $ne: true },
+      status: { $ne: "inactive" }
     });
 
     if (!account) {
       res.json({
         code: "error",
-        message: "Tài khoản công ty không tồn tại!"
+        message: "Tài khoản công ty không tồn tại hoặc đã bị khóa!"
       });
       return;
     }
 
-    await ForgotPassword.deleteOne({ _id: existRecord.id });
-    signTokenAndSetCookie(res, account.id, account.email || email);
+    signResetTokenAndSetCookie(res, account.id, account.email || email);
 
     res.json({
       code: "success",
@@ -326,6 +394,7 @@ export const resetPasswordPost = async (req: AccountRequest, res: Response) => {
     const hashedPassword = await bcrypt.hash(password, salt);
 
     await AccountCompany.updateOne({ _id: req.account.id }, { password: hashedPassword });
+    res.clearCookie("resetToken", getCookieOptions());
 
     res.json({
       code: "success",
@@ -346,23 +415,25 @@ export const dashboard = async (req: AccountRequest, res: Response) => {
     const companyId = req.account.id;
 
     const activeJobs = await Job.find({ companyId, deleted: { $ne: true } });
-    const trashJobCount = await Job.countDocuments({ companyId, deleted: true });
-    const allJobIds = (await Job.find({ companyId }).select("_id")).map((j) => j.id);
+    const trashJobCount = await Job.countDocuments({ companyId, deleted: true, deletedBy: { $ne: "admin" } });
+    const allJobs = await Job.find({ companyId });
+    const allJobIds = allJobs.map((j) => j.id);
 
-    const totalCV = await CV.countDocuments({ jobId: { $in: allJobIds }, deleted: { $ne: true } });
-    const unviewedCV = await CV.countDocuments({ jobId: { $in: allJobIds }, deleted: { $ne: true }, viewed: false });
-    const approvedCV = await CV.countDocuments({ jobId: { $in: allJobIds }, deleted: { $ne: true }, status: "approved" });
-    const rejectedCV = await CV.countDocuments({ jobId: { $in: allJobIds }, deleted: { $ne: true }, status: "rejected" });
-
-    const recentCVRecords = await CV.find({
+    const baseCvFilter = {
       jobId: { $in: allJobIds },
-      deleted: { $ne: true }
-    })
-      .sort({ createdAt: "desc" })
-      .limit(5);
+      deleted: { $ne: true },
+      deletedByCompany: { $ne: true }
+    };
+
+    const [totalCV, unviewedCV, approvedCV, rejectedCV, recentCVRecords] = await Promise.all([
+      CV.countDocuments(baseCvFilter),
+      CV.countDocuments({ ...baseCvFilter, viewed: false }),
+      CV.countDocuments({ ...baseCvFilter, status: "approved" }),
+      CV.countDocuments({ ...baseCvFilter, status: "rejected" }),
+      CV.find(baseCvFilter).sort({ createdAt: "desc" }).limit(5)
+    ]);
 
     const jobTitleMap = new Map<string, string>();
-    const allJobs = await Job.find({ companyId });
     for (const j of allJobs) {
       jobTitleMap.set(j.id, j.title || "");
     }
@@ -424,7 +495,7 @@ export const createJobPost = async (req: AccountRequest, res: Response) => {
       position: `${req.body.position || ""}`.trim(),
       workingForm: `${req.body.workingForm || ""}`.trim(),
       technologies: technologies,
-      description: `${req.body.description || ""}`,
+      description: sanitizeHtml(`${req.body.description || ""}`),
       images: images,
       deleted: false
     });
@@ -492,11 +563,15 @@ export const listJob = async (req: AccountRequest, res: Response) => {
       .limit(limitItems)
       .skip(skip);
 
-    const city = req.account.city ? await City.findOne({ _id: req.account.city }) : null;
+    const city = isValidObjectId(req.account.city || "") ? await City.findOne({ _id: req.account.city }) : null;
 
     const dataFinal = [];
     for (const item of jobs) {
-      const cvCount = await CV.countDocuments({ jobId: item.id, deleted: { $ne: true } });
+      const cvCount = await CV.countDocuments({
+        jobId: item.id,
+        deleted: { $ne: true },
+        deletedByCompany: { $ne: true }
+      });
       dataFinal.push({
         id: item.id,
         companyLogo: req.account.logo || "",
@@ -532,7 +607,14 @@ export const listJob = async (req: AccountRequest, res: Response) => {
 
 export const editJob = async (req: AccountRequest, res: Response) => {
   try {
-    const id = req.params.id;
+    const id = `${req.params.id || ""}`;
+    if (!isValidObjectId(id)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const jobDetail = await Job.findOne({
       _id: id,
@@ -564,7 +646,14 @@ export const editJob = async (req: AccountRequest, res: Response) => {
 
 export const editJobPatch = async (req: AccountRequest, res: Response) => {
   try {
-    const id = req.params.id;
+    const id = `${req.params.id || ""}`;
+    if (!isValidObjectId(id)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const jobDetail = await Job.findOne({
       _id: id,
@@ -591,10 +680,10 @@ export const editJobPatch = async (req: AccountRequest, res: Response) => {
       position: `${req.body.position || ""}`.trim(),
       workingForm: `${req.body.workingForm || ""}`.trim(),
       technologies: technologies,
-      description: `${req.body.description || ""}`
+      description: sanitizeHtml(`${req.body.description || ""}`)
     };
 
-    // Giữ lại ảnh cũ nếu không upload ảnh mới
+    // Giữ lại ảnh cũ hợp lệ (thuộc tin hiện tại) và giới hạn tối đa 8 ảnh
     const newUploadedImages: string[] = [];
     if (req.files && Array.isArray(req.files) && req.files.length > 0) {
       for (const file of req.files) {
@@ -603,18 +692,21 @@ export const editJobPatch = async (req: AccountRequest, res: Response) => {
     }
 
     if (req.body.keepImages !== undefined) {
+      const existingSet = new Set(jobDetail.images || []);
       let kept: string[] = [];
       try {
         const parsed = JSON.parse(`${req.body.keepImages}`);
         if (Array.isArray(parsed)) {
-          kept = parsed.filter((x) => typeof x === "string" && x.length > 0);
+          kept = Array.from(new Set(parsed.filter((x) => typeof x === "string" && existingSet.has(x))));
+        } else {
+          kept = jobDetail.images || [];
         }
       } catch {
-        kept = [];
+        kept = jobDetail.images || [];
       }
-      updateData.images = [...kept, ...newUploadedImages];
+      updateData.images = [...kept, ...newUploadedImages].slice(0, 8);
     } else if (newUploadedImages.length > 0) {
-      updateData.images = newUploadedImages;
+      updateData.images = newUploadedImages.slice(0, 8);
     }
 
     await Job.updateOne({
@@ -638,7 +730,14 @@ export const editJobPatch = async (req: AccountRequest, res: Response) => {
 // Xóa mềm Job
 export const deleteJobDel = async (req: AccountRequest, res: Response) => {
   try {
-    const id = req.params.id;
+    const id = `${req.params.id || ""}`;
+    if (!isValidObjectId(id)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const jobDetail = await Job.findOne({
       _id: id,
@@ -659,6 +758,7 @@ export const deleteJobDel = async (req: AccountRequest, res: Response) => {
       companyId: req.account.id
     }, {
       deleted: true,
+      deletedBy: "company",
       deletedAt: new Date()
     });
 
@@ -680,11 +780,12 @@ export const trashJobList = async (req: AccountRequest, res: Response) => {
   try {
     const find = {
       companyId: req.account.id,
-      deleted: true
+      deleted: true,
+      deletedBy: { $ne: "admin" }
     };
 
     const jobs = await Job.find(find).sort({ deletedAt: "desc" });
-    const city = req.account.city ? await City.findOne({ _id: req.account.city }) : null;
+    const city = isValidObjectId(req.account.city || "") ? await City.findOne({ _id: req.account.city }) : null;
 
     const dataFinal = jobs.map((item) => ({
       id: item.id,
@@ -716,14 +817,23 @@ export const trashJobList = async (req: AccountRequest, res: Response) => {
 
 export const undoJobPatch = async (req: AccountRequest, res: Response) => {
   try {
-    const id = req.params.id;
-    const exist = await Job.findOne({ _id: id, companyId: req.account.id, deleted: true });
+    const id = `${req.params.id || ""}`;
+    if (!isValidObjectId(id)) {
+      res.json({ code: "error", message: "Id không hợp lệ!" });
+      return;
+    }
+    const exist = await Job.findOne({
+      _id: id,
+      companyId: req.account.id,
+      deleted: true,
+      deletedBy: { $ne: "admin" }
+    });
     if (!exist) {
       res.json({ code: "error", message: "Không tìm thấy công việc trong thùng rác!" });
       return;
     }
 
-    await Job.updateOne({ _id: id, companyId: req.account.id }, { deleted: false, deletedAt: null });
+    await Job.updateOne({ _id: id, companyId: req.account.id }, { deleted: false, deletedBy: "", deletedAt: null });
 
     res.json({
       code: "success",
@@ -737,14 +847,27 @@ export const undoJobPatch = async (req: AccountRequest, res: Response) => {
 
 export const destroyJobDel = async (req: AccountRequest, res: Response) => {
   try {
-    const id = req.params.id;
-    const exist = await Job.findOne({ _id: id, companyId: req.account.id, deleted: true });
+    const id = `${req.params.id || ""}`;
+    if (!isValidObjectId(id)) {
+      res.json({ code: "error", message: "Id không hợp lệ!" });
+      return;
+    }
+    const exist = await Job.findOne({
+      _id: id,
+      companyId: req.account.id,
+      deleted: true,
+      deletedBy: { $ne: "admin" }
+    });
     if (!exist) {
       res.json({ code: "error", message: "Không tìm thấy công việc trong thùng rác!" });
       return;
     }
 
-    await Job.deleteOne({ _id: id, companyId: req.account.id });
+    await Promise.all([
+      Job.deleteOne({ _id: id, companyId: req.account.id }),
+      SavedJob.deleteMany({ jobId: id }),
+      CV.updateMany({ jobId: id }, { deletedByCompany: true })
+    ]);
 
     res.json({
       code: "success",
@@ -849,7 +972,14 @@ export const list = async (req: Request, res: Response) => {
 
 export const detail = async (req: Request, res: Response) => {
   try {
-    const id = req.params.id;
+    const id = `${req.params.id || ""}`;
+    if (!isValidObjectId(id)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const record = await AccountCompany.findOne({
       _id: id,
@@ -865,7 +995,7 @@ export const detail = async (req: Request, res: Response) => {
       return;
     }
 
-    const city = record.city ? await City.findOne({ _id: record.city }) : null;
+    const city = isValidObjectId(record.city || "") ? await City.findOne({ _id: record.city }) : null;
 
     const companyDetail = {
       id: record.id,
@@ -928,11 +1058,17 @@ export const listCV = async (req: AccountRequest, res: Response) => {
 
     const find: any = {
       jobId: { $in: listJobId },
-      deleted: { $ne: true }
+      deleted: { $ne: true },
+      deletedByCompany: { $ne: true }
     };
 
-    if (req.query.jobId && listJobId.includes(`${req.query.jobId}`)) {
-      find.jobId = `${req.query.jobId}`;
+    if (req.query.jobId) {
+      const requestedJobId = `${req.query.jobId}`.trim();
+      if (listJobId.includes(requestedJobId)) {
+        find.jobId = requestedJobId;
+      } else {
+        find.jobId = "__NOT_FOUND__";
+      }
     }
 
     if (req.query.status) {
@@ -1022,11 +1158,19 @@ export const listCV = async (req: AccountRequest, res: Response) => {
 export const detailCV = async (req: AccountRequest, res: Response) => {
   try {
     const companyId = req.account.id;
-    const cvId = req.params.id;
+    const cvId = `${req.params.id || ""}`;
+    if (!isValidObjectId(cvId)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const infoCV = await CV.findOne({
       _id: cvId,
-      deleted: { $ne: true }
+      deleted: { $ne: true },
+      deletedByCompany: { $ne: true }
     });
 
     if (!infoCV) {
@@ -1037,10 +1181,12 @@ export const detailCV = async (req: AccountRequest, res: Response) => {
       return;
     }
 
-    const infoJob = await Job.findOne({
-      _id: infoCV.jobId,
-      companyId: companyId
-    });
+    const infoJob = isValidObjectId(infoCV.jobId || "")
+      ? await Job.findOne({
+          _id: infoCV.jobId,
+          companyId: companyId
+        })
+      : null;
 
     if (!infoJob) {
       res.json({
@@ -1050,13 +1196,15 @@ export const detailCV = async (req: AccountRequest, res: Response) => {
       return;
     }
 
+    const nextStatus = infoCV.status === "initial" ? "viewed" : (infoCV.status || "viewed");
+
     const dataFinalCV = {
       id: infoCV.id,
       fullName: infoCV.fullName || "",
       email: infoCV.email || "",
       phone: infoCV.phone || "",
       fileCV: infoCV.fileCV || "",
-      status: infoCV.status || "initial",
+      status: nextStatus,
       viewed: true
     };
 
@@ -1070,7 +1218,7 @@ export const detailCV = async (req: AccountRequest, res: Response) => {
       technologies: infoJob.technologies || [],
     };
 
-    await CV.updateOne({ _id: cvId }, { viewed: true });
+    await CV.updateOne({ _id: cvId }, { viewed: true, status: nextStatus });
 
     res.json({
       code: "success",
@@ -1091,11 +1239,20 @@ export const changeStatusCVPatch = async (req: AccountRequest, res: Response) =>
   try {
     const companyId = req.account.id;
     const status = req.body.action;
-    const cvId = req.body.id;
+    const cvId = `${req.body.id || ""}`.trim();
+
+    if (!isValidObjectId(cvId)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const infoCV = await CV.findOne({
       _id: cvId,
-      deleted: { $ne: true }
+      deleted: { $ne: true },
+      deletedByCompany: { $ne: true }
     });
 
     if (!infoCV) {
@@ -1106,10 +1263,12 @@ export const changeStatusCVPatch = async (req: AccountRequest, res: Response) =>
       return;
     }
 
-    const infoJob = await Job.findOne({
-      _id: infoCV.jobId,
-      companyId: companyId
-    });
+    const infoJob = isValidObjectId(infoCV.jobId || "")
+      ? await Job.findOne({
+          _id: infoCV.jobId,
+          companyId: companyId
+        })
+      : null;
 
     if (!infoJob) {
       res.json({
@@ -1119,24 +1278,28 @@ export const changeStatusCVPatch = async (req: AccountRequest, res: Response) =>
       return;
     }
 
-    await CV.updateOne({ _id: cvId }, { status: status, viewed: true });
+    const viewed = status !== "initial";
+    await CV.updateOne({ _id: cvId }, { status: status, viewed: viewed });
 
-    // Phase 5B: Gửi email thông báo cho ứng viên khi duyệt hoặc từ chối
+    // Gửi email thông báo cho ứng viên khi duyệt hoặc từ chối
     if (infoCV.email && (status === "approved" || status === "rejected")) {
       const companyName = req.account.companyName || "Nhà tuyển dụng";
       const isApproved = status === "approved";
+      const safeFullName = escapeHtml(infoCV.fullName || "");
+      const safeJobTitle = escapeHtml(infoJob.title || "");
+      const safeCompanyName = escapeHtml(companyName);
       sendMail(
         infoCV.email,
         isApproved
-          ? `[28.ITJobs] Chúc mừng! CV của bạn đã được duyệt - ${infoJob.title}`
-          : `[28.ITJobs] Cập nhật kết quả ứng tuyển - ${infoJob.title}`,
+          ? `[ITJobs] Chúc mừng! CV của bạn đã được duyệt - ${infoJob.title}`
+          : `[ITJobs] Cập nhật kết quả ứng tuyển - ${infoJob.title}`,
         isApproved
-          ? `<p>Xin chào <b>${infoCV.fullName}</b>,</p>
-             <p>Chúc mừng! Hồ sơ của bạn cho vị trí <b>${infoJob.title}</b> tại <b>${companyName}</b> đã được <b style="color: green;">DUYỆT</b>.</p>
+          ? `<p>Xin chào <b>${safeFullName}</b>,</p>
+             <p>Chúc mừng! Hồ sơ của bạn cho vị trí <b>${safeJobTitle}</b> tại <b>${safeCompanyName}</b> đã được <b style="color: green;">DUYỆT</b>.</p>
              <p>Nhà tuyển dụng sẽ liên hệ với bạn sớm nhất qua số điện thoại hoặc email.</p>`
-          : `<p>Xin chào <b>${infoCV.fullName}</b>,</p>
-             <p>Cảm ơn bạn đã ứng tuyển vị trí <b>${infoJob.title}</b> tại <b>${companyName}</b>.</p>
-             <p>Rất tiếc hồ sơ của bạn chưa phù hợp ở thời điểm hiện tại. Chúc bạn sớm tìm được cơ hội phù hợp trên 28.ITJobs!</p>`
+          : `<p>Xin chào <b>${safeFullName}</b>,</p>
+             <p>Cảm ơn bạn đã ứng tuyển vị trí <b>${safeJobTitle}</b> tại <b>${safeCompanyName}</b>.</p>
+             <p>Rất tiếc hồ sơ của bạn chưa phù hợp ở thời điểm hiện tại. Chúc bạn sớm tìm được cơ hội phù hợp trên ITJobs!</p>`
       );
     }
 
@@ -1156,11 +1319,20 @@ export const changeStatusCVPatch = async (req: AccountRequest, res: Response) =>
 export const deleteCVDel = async (req: AccountRequest, res: Response) => {
   try {
     const companyId = req.account.id;
-    const cvId = req.params.id;
+    const cvId = `${req.params.id || ""}`;
+
+    if (!isValidObjectId(cvId)) {
+      res.json({
+        code: "error",
+        message: "Id không hợp lệ!"
+      });
+      return;
+    }
 
     const infoCV = await CV.findOne({
       _id: cvId,
-      deleted: { $ne: true }
+      deleted: { $ne: true },
+      deletedByCompany: { $ne: true }
     });
 
     if (!infoCV) {
@@ -1171,10 +1343,12 @@ export const deleteCVDel = async (req: AccountRequest, res: Response) => {
       return;
     }
 
-    const infoJob = await Job.findOne({
-      _id: infoCV.jobId,
-      companyId: companyId
-    });
+    const infoJob = isValidObjectId(infoCV.jobId || "")
+      ? await Job.findOne({
+          _id: infoCV.jobId,
+          companyId: companyId
+        })
+      : null;
 
     if (!infoJob) {
       res.json({
@@ -1184,7 +1358,7 @@ export const deleteCVDel = async (req: AccountRequest, res: Response) => {
       return;
     }
 
-    await CV.updateOne({ _id: cvId }, { deleted: true, deletedAt: new Date() });
+    await CV.updateOne({ _id: cvId }, { deletedByCompany: true });
 
     res.json({
       code: "success",

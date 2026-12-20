@@ -19,6 +19,10 @@ const schema = new mongoose.Schema(
       type: Boolean,
       default: false
     },
+    deletedBy: {
+      type: String,
+      default: "" // "" | company | admin
+    },
     deletedAt: Date
   },
   {

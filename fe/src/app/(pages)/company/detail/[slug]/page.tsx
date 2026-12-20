@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @next/next/no-img-element */
 import { CardJobItem } from "@/app/components/card/CardJobItem";
+import { sanitizeHtml } from "@/helpers/sanitize";
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { FaLocationDot } from "react-icons/fa6";
@@ -12,14 +13,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const data = await res.json();
     if (data.code === "success" && data.companyDetail) {
       return {
-        title: `${data.companyDetail.companyName} | 28.ITJobs`,
+        title: `${data.companyDetail.companyName} | ITJobs`,
         description: `Thông tin tuyển dụng của ${data.companyDetail.companyName}`,
       };
     }
   } catch {
     // ignore
   }
-  return { title: "Chi tiết công ty | 28.ITJobs" };
+  return { title: "Chi tiết công ty | ITJobs" };
 }
 
 export default async function CompanyDetailPage({
@@ -28,12 +29,19 @@ export default async function CompanyDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/detail/${slug}`, {
-    cache: "no-store",
-  });
-  const data = await res.json();
+  let data: any = null;
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/company/detail/${slug}`, {
+      cache: "no-store",
+    });
+    if (res.ok) {
+      data = await res.json();
+    }
+  } catch {
+    data = null;
+  }
 
-  if (data.code !== "success" || !data.companyDetail) {
+  if (!data || data.code !== "success" || !data.companyDetail) {
     notFound();
   }
 
@@ -65,7 +73,9 @@ export default async function CompanyDetailPage({
               {(companyDetail.address || companyDetail.cityName) && (
                 <div className="flex items-center gap-[8px] font-[400] text-[14px] text-[#121212]">
                   <FaLocationDot className="text-[16px]" />{" "}
-                  {[companyDetail.address, companyDetail.cityName].filter(Boolean).join(", ")}
+                  {companyDetail.address && companyDetail.cityName && !companyDetail.address.toLowerCase().includes(companyDetail.cityName.toLowerCase())
+                    ? `${companyDetail.address}, ${companyDetail.cityName}`
+                    : (companyDetail.address || companyDetail.cityName)}
                 </div>
               )}
             </div>
@@ -98,7 +108,7 @@ export default async function CompanyDetailPage({
           <h2 className="font-[700] text-[20px] text-[#121212] mb-[12px]">Giới thiệu công ty</h2>
           <div
             className="text-[15px] leading-relaxed text-[#333] space-y-2"
-            dangerouslySetInnerHTML={{ __html: companyDetail.description || "<p>Chưa có mô tả chi tiết.</p>" }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(companyDetail.description || "<p>Chưa có mô tả chi tiết.</p>") }}
           />
         </div>
 

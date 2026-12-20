@@ -6,7 +6,7 @@ export const SaveJobButton = (props: { jobId: string }) => {
   const { jobId } = props;
   const { savedJobIds, toggleSavedJob, accountType } = useAuth();
 
-  if (accountType === "company") return null;
+  if (accountType === "company" || accountType === "admin") return null;
 
   const isSaved = savedJobIds.includes(jobId);
 

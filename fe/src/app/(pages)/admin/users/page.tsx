@@ -9,20 +9,28 @@ export default function AdminUsersPage() {
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
   const fetchList = (kw = keyword, st = statusFilter) => {
     const params = new URLSearchParams();
     if (kw.trim()) params.set("keyword", kw.trim());
     if (st) params.set("status", st);
     setLoading(true);
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/user/list?${params.toString()}`, {
       credentials: "include",
     })
       .then((r) => r.json())
       .then((data) => {
-        if (data.code === "success") setUserList(data.userList || []);
+        if (data.code === "success") {
+          setUserList(data.userList || []);
+        } else {
+          setFetchError(data.message || "Không thể tải danh sách ứng viên.");
+        }
       })
-      .catch(() => {})
+      .catch(() => {
+        setFetchError("Lỗi kết nối máy chủ!");
+      })
       .finally(() => setLoading(false));
   };
 
@@ -58,7 +66,13 @@ export default function AdminUsersPage() {
     <AdminShell>
       <h1 className="text-[26px] font-[700] text-[#121212] mb-[20px]">Quản lý Ứng viên</h1>
 
-      <div className="flex flex-wrap gap-[10px] mb-[20px]">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          fetchList();
+        }}
+        className="flex flex-wrap gap-[10px] mb-[20px]"
+      >
         <input
           type="text"
           value={keyword}
@@ -79,17 +93,20 @@ export default function AdminUsersPage() {
           <option value="inactive">Đã khóa</option>
         </select>
         <button
-          type="button"
-          onClick={() => fetchList()}
+          type="submit"
           className="bg-[#0088FF] text-white rounded-[6px] h-[40px] px-[16px] text-[14px] cursor-pointer"
         >
           Tìm kiếm
         </button>
-      </div>
+      </form>
 
       <div className="bg-white border border-[#DEDEDE] rounded-[8px] overflow-x-auto">
         {loading ? (
           <div className="p-[24px] text-[#666]">Đang tải...</div>
+        ) : fetchError ? (
+          <div className="p-[24px] text-[#FF0000]">{fetchError}</div>
+        ) : userList.length === 0 ? (
+          <div className="p-[24px] text-[#666]">Không có ứng viên nào phù hợp.</div>
         ) : (
           <table className="w-full text-left border-collapse text-[14px]">
             <thead>

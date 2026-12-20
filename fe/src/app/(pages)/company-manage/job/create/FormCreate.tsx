@@ -31,6 +31,12 @@ export const FormCreate = () => {
       toast.error("Vui lòng nhập tên công việc!");
       return;
     }
+    const minVal = salaryMin ? Number(salaryMin) : 0;
+    const maxVal = salaryMax ? Number(salaryMax) : 0;
+    if (maxVal > 0 && minVal > maxVal) {
+      toast.error("Mức lương tối thiểu không được lớn hơn mức lương tối đa!");
+      return;
+    }
 
     const description = editorRef.current ? editorRef.current.getContent() : "";
 
@@ -168,7 +174,7 @@ export const FormCreate = () => {
           allowMultiple={true}
           allowRemove={true}
           labelIdle="+"
-          acceptedFileTypes={["image/*"]}
+          acceptedFileTypes={["image/jpeg", "image/png", "image/webp", "image/gif"]}
           files={images}
           onupdatefiles={setImages}
           maxFiles={8}

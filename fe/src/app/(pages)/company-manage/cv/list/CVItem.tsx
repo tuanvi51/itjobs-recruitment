@@ -4,18 +4,25 @@
 import { ButtonDelete } from "@/app/components/button/ButtonDelete";
 import { cvStatusList, positionList, workingFormList } from "@/config/variable";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FaBriefcase, FaCircleCheck, FaEnvelope, FaEye, FaPhone, FaUserTie } from "react-icons/fa6";
 import { toast } from "sonner";
 
 export const CVItem = (props: {
   item: any;
   onDeleteSuccess: (id: string) => void;
+  onStatusUpdated?: () => void;
 }) => {
-  const { item, onDeleteSuccess } = props;
+  const { item, onDeleteSuccess, onStatusUpdated } = props;
   const statusDefault = cvStatusList.find((itemStatus) => itemStatus.value === item.status);
   const [status, setStatus] = useState(statusDefault);
+  const [viewed, setViewed] = useState(Boolean(item.viewed));
   const [updating, setUpdating] = useState(false);
+
+  useEffect(() => {
+    setStatus(cvStatusList.find((itemStatus) => itemStatus.value === item.status));
+    setViewed(Boolean(item.viewed));
+  }, [item.status, item.viewed]);
 
   const positionLabel = positionList.find((p) => p.value === item.jobPosition)?.label || item.jobPosition;
   const workingFormLabel = workingFormList.find((w) => w.value === item.jobWorkingForm)?.label || item.jobWorkingForm;
@@ -33,7 +40,9 @@ export const CVItem = (props: {
       if (data.code === "success") {
         const newStatus = cvStatusList.find((itemStatus) => itemStatus.value === action);
         setStatus(newStatus);
+        setViewed(action !== "initial");
         toast.success(data.message);
+        if (onStatusUpdated) onStatusUpdated();
       } else {
         toast.error(data.message);
       }
@@ -78,10 +87,10 @@ export const CVItem = (props: {
       <div
         className={
           "mt-[6px] flex justify-center items-center gap-[8px] font-[400] text-[14px] " +
-          (item.viewed ? "text-[#121212]" : "text-[#FF0000]")
+          (viewed ? "text-[#121212]" : "text-[#FF0000]")
         }
       >
-        <FaEye className="text-[16px]" /> {item.viewed ? "Đã xem" : "Chưa xem"}
+        <FaEye className="text-[16px]" /> {viewed ? "Đã xem" : "Chưa xem"}
       </div>
       <div
         className="mt-[6px] flex justify-center items-center gap-[8px] font-[500] text-[14px]"
@@ -92,11 +101,12 @@ export const CVItem = (props: {
       <div className="flex flex-wrap items-center justify-center gap-[8px] mt-[12px] mb-[20px] mx-[10px]">
         <Link
           href={`/company-manage/cv/detail/${item.id}`}
+          prefetch={false}
           className="bg-[#0088FF] hover:bg-[#0070d6] rounded-[4px] font-[400] text-[14px] text-white inline-block py-[8px] px-[16px]"
         >
           Xem
         </Link>
-        {(status?.value === "initial" || status?.value === "rejected") && (
+        {status?.value !== "approved" && (
           <button
             type="button"
             disabled={updating}
@@ -106,7 +116,7 @@ export const CVItem = (props: {
             Duyệt
           </button>
         )}
-        {(status?.value === "initial" || status?.value === "approved") && (
+        {status?.value !== "rejected" && (
           <button
             type="button"
             disabled={updating}

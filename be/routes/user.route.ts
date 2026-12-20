@@ -32,7 +32,7 @@ router.post(
 
 router.post(
   '/reset-password',
-  authMiddleware.verifyTokenUser,
+  authMiddleware.verifyResetTokenUser,
   userValidate.resetPasswordPost,
   userController.resetPasswordPost
 );
@@ -74,6 +74,7 @@ router.delete(
 router.post(
   '/saved-job/toggle',
   authMiddleware.verifyTokenUser,
+  userValidate.toggleSavedJobPost,
   userController.toggleSavedJobPost
 );
 

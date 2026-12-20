@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 
 interface AuthContextType {
@@ -14,6 +13,7 @@ interface AuthContextType {
   savedJobIds: string[];
   refreshAuth: () => Promise<void>;
   toggleSavedJob: (jobId: string) => Promise<void>;
+  syncSavedJobIds: (ids: string[]) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -26,6 +26,7 @@ const AuthContext = createContext<AuthContextType>({
   savedJobIds: [],
   refreshAuth: async () => {},
   toggleSavedJob: async () => {},
+  syncSavedJobIds: () => {},
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -36,7 +37,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [infoCompany, setInfoCompany] = useState<any>(null);
   const [infoAdmin, setInfoAdmin] = useState<any>(null);
   const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
-  const pathname = usePathname();
 
   const refreshAuth = useCallback(async () => {
     try {
@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     refreshAuth();
-  }, [pathname, refreshAuth]);
+  }, [refreshAuth]);
 
   const toggleSavedJob = useCallback(async (jobId: string) => {
     if (!isLogin || accountType !== "user") {
@@ -130,6 +130,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [isLogin, accountType]);
 
+  const syncSavedJobIds = useCallback((ids: string[]) => {
+    setSavedJobIds(Array.isArray(ids) ? ids : []);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -142,6 +146,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         savedJobIds,
         refreshAuth,
         toggleSavedJob,
+        syncSavedJobIds,
       }}
     >
       {children}

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable @next/next/no-img-element */
 "use client";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
@@ -12,10 +13,12 @@ import { toast } from "sonner";
 registerPlugin(FilePondPluginFileValidateType, FilePondPluginImagePreview);
 
 export const FormProfile = () => {
-  const { infoUser, refreshAuth } = useAuth();
+  const { infoUser, isLoading, refreshAuth } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [currentAvatar, setCurrentAvatar] = useState("");
+  const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatars, setAvatars] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -24,11 +27,9 @@ export const FormProfile = () => {
       setFullName(infoUser.fullName || "");
       setEmail(infoUser.email || "");
       setPhone(infoUser.phone || "");
-      if (infoUser.avatar) {
-        setAvatars([{ source: infoUser.avatar }]);
-      } else {
-        setAvatars([]);
-      }
+      setCurrentAvatar(infoUser.avatar || "");
+      setRemoveAvatar(false);
+      setAvatars([]);
     }
   }, [infoUser]);
 
@@ -42,6 +43,10 @@ export const FormProfile = () => {
       toast.error("Email không đúng định dạng!");
       return;
     }
+    if (phone.trim() && !/^(0[35789]|(\+?84)[35789])[0-9]{8}$/.test(phone.trim())) {
+      toast.error("Số điện thoại không đúng định dạng!");
+      return;
+    }
 
     const formData = new FormData();
     formData.append("fullName", fullName.trim());
@@ -50,7 +55,7 @@ export const FormProfile = () => {
 
     if (avatars.length > 0 && avatars[0]?.file instanceof File) {
       formData.append("avatar", avatars[0].file);
-    } else if (avatars.length === 0) {
+    } else if (removeAvatar) {
       formData.append("avatar", "");
     }
 
@@ -75,8 +80,12 @@ export const FormProfile = () => {
     }
   };
 
-  if (!infoUser) {
+  if (isLoading) {
     return <div className="text-[14px] text-[#666]">Đang tải thông tin...</div>;
+  }
+
+  if (!infoUser) {
+    return <div className="text-[14px] text-[#FF0000]">Không thể tải thông tin tài khoản.</div>;
   }
 
   return (
@@ -98,14 +107,33 @@ export const FormProfile = () => {
         <label htmlFor="avatar" className="block font-[500] text-[14px] text-black mb-[5px]">
           Avatar
         </label>
+        {currentAvatar && !removeAvatar && avatars.length === 0 && (
+          <div className="flex items-center gap-[12px] mb-[10px]">
+            <img
+              src={currentAvatar}
+              alt={fullName}
+              className="w-[72px] h-[72px] rounded-full object-cover border border-[#DEDEDE]"
+            />
+            <button
+              type="button"
+              onClick={() => setRemoveAvatar(true)}
+              className="text-[13px] text-[#FF0000] hover:underline cursor-pointer"
+            >
+              Xóa avatar hiện tại
+            </button>
+          </div>
+        )}
         <FilePond
           name="avatar"
           allowMultiple={false}
           allowRemove={true}
-          labelIdle="+"
-          acceptedFileTypes={["image/*"]}
+          labelIdle={currentAvatar && !removeAvatar ? "Chọn ảnh mới để thay avatar" : "+ Tải lên avatar"}
+          acceptedFileTypes={["image/jpeg", "image/png", "image/webp", "image/gif"]}
           files={avatars}
-          onupdatefiles={setAvatars}
+          onupdatefiles={(files) => {
+            setAvatars(files);
+            if (files.length > 0) setRemoveAvatar(false);
+          }}
         />
       </div>
       <div>

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 import { AdminShell } from "@/app/components/admin/AdminShell";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export default function AdminDashboardPage() {
@@ -8,8 +9,10 @@ export default function AdminDashboardPage() {
   const [recentCompanies, setRecentCompanies] = useState<any[]>([]);
   const [recentJobs, setRecentJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState("");
 
   useEffect(() => {
+    setFetchError("");
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/admin/dashboard`, {
       credentials: "include",
     })
@@ -19,9 +22,13 @@ export default function AdminDashboardPage() {
           setStats(data.stats);
           setRecentCompanies(data.recentCompanies || []);
           setRecentJobs(data.recentJobs || []);
+        } else {
+          setFetchError(data.message || "Không thể tải dữ liệu thống kê.");
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        setFetchError("Lỗi kết nối máy chủ!");
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -31,6 +38,8 @@ export default function AdminDashboardPage() {
 
       {loading ? (
         <div className="text-[#666]">Đang tải dữ liệu...</div>
+      ) : fetchError ? (
+        <div className="text-[#FF0000] bg-white border border-[#FFCCCC] rounded-[8px] p-[20px]">{fetchError}</div>
       ) : (
         <>
           <div className="grid xl:grid-cols-3 sm:grid-cols-2 grid-cols-1 gap-[16px] mb-[28px]">
@@ -60,41 +69,53 @@ export default function AdminDashboardPage() {
           <div className="grid lg:grid-cols-2 grid-cols-1 gap-[20px]">
             <div className="bg-white border border-[#DEDEDE] rounded-[8px] p-[20px]">
               <h2 className="font-[700] text-[18px] mb-[14px]">Công ty mới đăng ký</h2>
-              <div className="space-y-[10px]">
-                {recentCompanies.map((c) => (
-                  <div key={c.id} className="flex items-center justify-between border-b border-[#f0f0f0] pb-[10px] text-[14px]">
-                    <div>
-                      <div className="font-[600]">{c.companyName}</div>
-                      <div className="text-[12px] text-[#666]">{c.email}</div>
+              {recentCompanies.length === 0 ? (
+                <div className="text-[14px] text-[#666]">Chưa có công ty nào.</div>
+              ) : (
+                <div className="space-y-[10px]">
+                  {recentCompanies.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between border-b border-[#f0f0f0] pb-[10px] text-[14px]">
+                      <div>
+                        <Link href={`/company/detail/${c.id}`} target="_blank" className="font-[600] hover:text-[#0088FF]">
+                          {c.companyName}
+                        </Link>
+                        <div className="text-[12px] text-[#666]">{c.email}</div>
+                      </div>
+                      <span
+                        className={
+                          "text-[12px] font-[600] px-[10px] py-[4px] rounded " +
+                          (c.status === "inactive" ? "bg-[#FFE5E5] text-[#FF0000]" : "bg-[#E6F9E0] text-[#2D8A00]")
+                        }
+                      >
+                        {c.status === "inactive" ? "Đã khóa" : "Hoạt động"}
+                      </span>
                     </div>
-                    <span
-                      className={
-                        "text-[12px] font-[600] px-[10px] py-[4px] rounded " +
-                        (c.status === "inactive" ? "bg-[#FFE5E5] text-[#FF0000]" : "bg-[#E6F9E0] text-[#2D8A00]")
-                      }
-                    >
-                      {c.status === "inactive" ? "Đã khóa" : "Hoạt động"}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="bg-white border border-[#DEDEDE] rounded-[8px] p-[20px]">
               <h2 className="font-[700] text-[18px] mb-[14px]">Việc làm mới đăng</h2>
-              <div className="space-y-[10px]">
-                {recentJobs.map((j) => (
-                  <div key={j.id} className="flex items-center justify-between border-b border-[#f0f0f0] pb-[10px] text-[14px]">
-                    <div>
-                      <div className="font-[600]">{j.title}</div>
-                      <div className="text-[12px] text-[#666]">{j.companyName}</div>
+              {recentJobs.length === 0 ? (
+                <div className="text-[14px] text-[#666]">Chưa có việc làm nào.</div>
+              ) : (
+                <div className="space-y-[10px]">
+                  {recentJobs.map((j) => (
+                    <div key={j.id} className="flex items-center justify-between border-b border-[#f0f0f0] pb-[10px] text-[14px]">
+                      <div>
+                        <Link href={`/job/detail/${j.id}`} target="_blank" className="font-[600] hover:text-[#0088FF]">
+                          {j.title}
+                        </Link>
+                        <div className="text-[12px] text-[#666]">{j.companyName}</div>
+                      </div>
+                      <div className="text-[#0088FF] font-[600] text-[13px]">
+                        {(j.salaryMin || 0).toLocaleString("vi-VN")}$ - {(j.salaryMax || 0).toLocaleString("vi-VN")}$
+                      </div>
                     </div>
-                    <div className="text-[#0088FF] font-[600] text-[13px]">
-                      {(j.salaryMin || 0).toLocaleString("vi-VN")}$ - {(j.salaryMax || 0).toLocaleString("vi-VN")}$
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </>

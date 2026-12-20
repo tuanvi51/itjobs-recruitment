@@ -14,7 +14,7 @@ export const Header = () => {
       <div className="container mx-auto">
         <div className="flex items-center justify-between">
           <Link href="/" className="text-white font-[800] sm:text-[28px] text-[20px] lg:flex-none flex-1">
-            28.ITJobs
+            ITJobs
           </Link>
           <HeaderMenu showMenu={showMenu} onClose={() => setShowMenu(false)} />
           <HeaderAccount />

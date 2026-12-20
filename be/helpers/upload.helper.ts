@@ -5,9 +5,14 @@ const allowedImageTypes = [
   "image/jpeg",
   "image/png",
   "image/webp",
-  "image/gif",
-  "image/svg+xml"
+  "image/gif"
 ];
+
+const createUploadError = (message: string) => {
+  const err: any = new Error(message);
+  err.status = 400;
+  return err;
+};
 
 export const uploadImage = multer({
   storage: storage,
@@ -16,7 +21,7 @@ export const uploadImage = multer({
   },
   fileFilter: (req, file, cb) => {
     if (!allowedImageTypes.includes(file.mimetype)) {
-      cb(new Error("Chỉ chấp nhận file ảnh (JPG, PNG, WEBP, GIF, SVG)!"));
+      cb(createUploadError("Chỉ chấp nhận file ảnh (JPG, PNG, WEBP, GIF)!"));
       return;
     }
     cb(null, true);
@@ -30,7 +35,7 @@ export const uploadPDF = multer({
   },
   fileFilter: (req, file, cb) => {
     if (file.mimetype !== "application/pdf") {
-      cb(new Error("File CV phải có định dạng PDF!"));
+      cb(createUploadError("File CV phải có định dạng PDF!"));
       return;
     }
     cb(null, true);

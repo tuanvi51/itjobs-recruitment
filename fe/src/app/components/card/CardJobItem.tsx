@@ -35,7 +35,7 @@ export const CardJobItem = (props: {
         alt=""
         className="absolute top-[0px] left-[0px] w-[100%] h-auto"
       />
-      {accountType !== "company" && (
+      {accountType !== "company" && accountType !== "admin" && (
         <button
           type="button"
           onClick={handleSaveClick}
